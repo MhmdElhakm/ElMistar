@@ -5702,86 +5702,6 @@ setInterval(function(){try{if(typeof TAB!=="undefined"&&(TAB==="me"||TAB==="foun
 })();
 </script>
 
-<script id="kx-roster-js">
-(function(){
-"use strict";
-var T=0,SEQ=0;
-function gIdx(g){
-  g=String(g==null?"":g).trim();if(!g)return"";
-  var m=g.replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632}).match(/^\d$/);
-  if(m&&+m[0]>=1&&+m[0]<=GRADES.length)return String(+m[0]-1);
-  for(var i=0;i<GRADES.length;i++)if(GRADES[i]===g||GRADES[i].indexOf(g)>=0||g.indexOf(GRADES[i])>=0)return String(i);
-  return"";
-}
-function html(){
-  var r=AUTH.roster||[];
-  return'<div class="au-found au-roster"><b>طلاب مسجّلون بهذا الرقم ('+r.length+')</b><small style="display:block;color:var(--muted);font-weight:700;margin:2px 0 6px">حساب موجود: اضغط للدخول مباشرة • غير ذلك: اضغط لتعبئة بياناتك تلقائيًا</small>'
-   +r.map(function(e,i){return'<button type="button" class="au-acc-row" data-act="au_roster" data-i="'+i+'">'+av({name:e.name,photo:e.avatar||""},46)+'<span><b>'+esc(e.name||"طالب")+'</b><small>'+esc(grade(e))+(e.acc?" • حساب موجود — دخول":"")+'</small></span>'+ic("arrow","fwd")+'</button>'}).join("")+'</div>';
-}
-function grade(e){if(e.acc)return GRADES[(e.raw.grade||1)-1]||"";var g=gIdx(e.grade),t=g!==""?GRADES[+g]:"";return[t,e.group_name].filter(Boolean).join(" • ")}
-function hint(m){
-  var h=document.querySelector(".au-roster-hint");
-  if(!m){if(h)h.remove();return}
-  if(!h){var err=document.getElementById("auErr");if(!err)return;err.insertAdjacentHTML("beforebegin",'<div class="au-roster-hint" style="font-size:12.5px;font-weight:800;color:var(--muted);padding:2px 4px 8px;line-height:1.8"></div>');h=document.querySelector(".au-roster-hint")}
-  h.textContent=m;
-}
-function paint(){
-  var old=document.querySelector(".au-roster");if(old)old.remove();
-  if(AUTH.mode!=="up"||!AUTH.roster||!AUTH.roster.length)return;
-  var err=document.getElementById("auErr");if(!err)return;
-  err.insertAdjacentHTML("beforebegin",html());
-}
-async function lookup(){
-  var ph=sbPhone(AUTH.phone||"");
-  if(AUTH.mode!=="up"||ph.length<10||ph===AUTH.rosterPh)return;
-  AUTH.rosterPh=ph;var my=++SEQ;
-  try{
-    var rr=await Promise.all([sbRaw("/rest/v1/rpc/phone_accounts",{method:"POST",body:{p:ph}}).catch(function(){return null}),sbRaw("/rest/v1/rpc/roster_by_phone",{method:"POST",body:{p:ph}}).catch(function(){return null})]);
-    if(my!==SEQ)return;
-    var accs=[],ros=[];
-    if(rr[0]&&rr[0].ok){try{accs=(await rr[0].json()).map(function(a){return{name:a.name,avatar:a.avatar||"",acc:1,raw:a}})}catch(e){}}
-    if(rr[1]&&rr[1].ok){try{ros=await rr[1].json()}catch(e){}}
-    var seen={};accs.forEach(function(a){seen[String(a.name||"").trim()]=1});
-    ros=ros.filter(function(x){return!seen[String(x.name||"").trim()]});
-    AUTH.roster=accs.concat(ros);
-    if(!AUTH.roster.length){
-      var bad=rr[0]&&!rr[0].ok&&rr[1]&&!rr[1].ok;
-      hint(bad?"تعذّر البحث عن الطلاب — تأكد من الاتصال وتشغيل ملفات SQL":"لا يوجد طالب مسجّل بهذا الرقم في الموقع بعد");
-      if(bad)AUTH.rosterPh="";
-    }else hint("");
-    paint();
-  }catch(e){AUTH.rosterPh="";hint("تعذّر الاتصال بالإنترنت للبحث عن الطلاب")}
-}
-var _v0=vAuth0;
-vAuth0=function(){
-  var h=_v0.apply(this,arguments);
-  try{if(AUTH.mode==="up"&&AUTH.roster&&AUTH.roster.length){var k='<div class="au-err" id="auErr"';h=h.replace(k,html()+k)}}catch(e){}
-  return h;
-};
-document.addEventListener("input",function(e){
-  if(!e.target||e.target.id!=="auPhone")return;
-  clearTimeout(T);
-  var ph=sbPhone(e.target.value||"");
-  if(ph!==AUTH.rosterPh){AUTH.roster=null;AUTH.rosterPh="";var o=document.querySelector(".au-roster");if(o)o.remove();hint("")}
-  T=setTimeout(lookup,450);
-});
-document.addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest('[data-act="au_roster"]');if(!b)return;
-  e.stopPropagation();e.preventDefault();
-  var s=(AUTH.roster||[])[+b.dataset.i];if(!s)return;
-  if(s.acc){try{auGo(s.raw)}catch(x){}return}
-  AUTH.name=String(s.name||"").slice(0,30);
-  var g=gIdx(s.grade);if(g!=="")AUTH.grade=g;
-  var n=document.getElementById("auName"),gs=document.getElementById("auGrade");
-  if(n)n.value=AUTH.name;if(gs&&g!=="")gs.value=g;
-  var all=document.querySelectorAll(".au-roster .au-acc-row");
-  all.forEach(function(x){x.style.outline=x===b?"2px solid var(--primary)":"";});
-  try{toast("تم اختيار "+AUTH.name+(g===""?" — اختر الصف يدويًا":""))}catch(x){}
-},true);
-document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('[data-act="au_mode"]')){AUTH.roster=null;AUTH.rosterPh=""}},true);
-setTimeout(function(){if(AUTH.mode==="up"&&AUTH.phone)lookup()},800);
-})();
-</script>
 <style id="phone-side-gutter">
 @media (max-width:1023px){
 html body #app{width:calc(100% - 32px);margin-inline:auto;border-inline:1px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 0 0 1px #0000001a,0 0 28px #0000003d}
@@ -6730,8 +6650,7 @@ window.__mvUpd=function(A,talking){
   if(A.tg){var tg=A.tg,show=S.tg>.12&&op>.25;tg.visible=show;if(show){tg.scale.set(S.sx*.62,Math.max(.05,S.sy*.5),.5);tg.position.y=m.position.y-.07*S.sy*.55}}
 };
 })();
-</script><style id="pp-css">.auth-plain{display:flex;flex-direction:column;min-height:100%;justify-content:center;padding:8px 0}
-/* ===== professional pet card ===== */
+</script><style id="pp-css">/* ===== professional pet card ===== */
 .kt-pet.pp-pro{background:linear-gradient(180deg,#26215a 0%,#1b1744 100%);border:1px solid #ffffff14;border-radius:30px;box-shadow:0 24px 50px -24px #000c,inset 0 1px 0 #ffffff12}
 .pp-pro .kt-scene{height:360px;border-radius:30px 30px 0 0;overflow:hidden;isolation:isolate}
 .pp-pro .kt-scene:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 8%,#ffffff40,transparent 60%);pointer-events:none;z-index:0}
@@ -6773,9 +6692,6 @@ function mig(){try{if(S&&S.pet){if(S.pet.sp&&S.pet.sp!=='panda'){S.pet.sp='panda
 mig();
 // ---- no night sleep
 window.petBase=function(){try{return petMood()==="sad"?"sad":"idle"}catch(e){return"idle"}};
-// ---- no lamp on login screens
-window.vAuth=function(){try{if(REG.add)return vAuth0()}catch(e){}return'<div class="auth-plain">'+vAuth0()+'</div>'};
-window.vTeacherAuth=function(){return'<div class="auth-plain">'+vTeacherAuth0()+'</div>'};
 // ---- naming screen (no species grid)
 var _vPick=vPick;window.vPick=function(){mig();var h=_vPick();
   h=h.replace(/<div class="spgrid">[\s\S]*?<\/div>\s*(?=<div class="swatches">)/,'');
@@ -8604,17 +8520,6 @@ window.__libPar=function(wx,yaw){
    return h.replace(/<section class="kx-sec"[^>]*>(?:(?!<\/section>)[\s\S])*?data-act="boomplay"[\s\S]*?<\/section>/,'')}}
 })();
 </script>
-<script id="auth-fix">
-(function(){var _a=window.vAuth;if(typeof _a==='function'&&!_a.__tf){window.vAuth=function(){var h=_a.apply(this,arguments);if(typeof h!=='string')return h;
- if(h.indexOf('data-act="tc_open"')>=0)return h;
- var L='<p class="au-sw"><button type="button" class="link" data-act="tc_open">\u0623\u0646\u062a \u0645\u0639\u0644\u0645\u061f \u062f\u062e\u0648\u0644 \u0623\u0648 \u0625\u0646\u0634\u0627\u0621 \u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u0639\u0644\u0645</button></p>';
- if(h.indexOf('<div class="au-trust">')>=0)return h.replace('<div class="au-trust">',L+'<div class="au-trust">');
- return h+L};window.vAuth.__tf=1}
- var st=document.createElement('style');st.textContent='.lamp-stage,.lp-dust{display:none!important}.lamp-root .lamp-form{max-height:none!important;opacity:1!important;overflow:visible!important;pointer-events:auto!important;transform:none!important}';document.head.appendChild(st);
- function nolamp(){try{if(document.querySelector('#view .lamp-root'))render(true)}catch(e){}}
- nolamp();setTimeout(nolamp,600);setTimeout(nolamp,1800);window.addEventListener('load',nolamp);})();
-</script>
-<style id="auth-fix-css"></style>
 <script id="pet-top">
 (function(){var _k=window.kxTrainPet;if(typeof _k!=='function'||_k.__pt)return;
 window.kxTrainPet=function(){var h=_k.apply(this,arguments);if(typeof h!=='string')return h;
@@ -8687,6 +8592,36 @@ setInterval(tick,500);window.__gpetEv=ev;
 .ex-chips{display:flex;flex-wrap:wrap;gap:8px}.ex-chip{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#ffffff08;color:inherit;font-weight:800;font-size:14px}.ex-chip.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}.ex-gr{margin-top:12px}.ex-gts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .ex-addrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.ex-imp-pick .ex-seg .btn{flex:1;min-height:56px}.ex-imp-run,.ex-imp-top{display:flex;gap:12px;align-items:center;margin-top:10px}.ex-imp-th{width:70px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.ex-bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0}.ex-bar i{display:block;height:100%;background:var(--primary);transition:width .3s}
 .ex-imp-it{margin-top:10px}.ex-imp-it.off{opacity:.45}.ex-imp-h{display:flex;align-items:center;gap:8px}.ex-imp-h .inp{flex:1;min-height:42px}.ex-ck{width:30px;height:30px;border-radius:9px;border:2px solid var(--line);background:transparent;color:#fff;font-weight:900}.ex-ck.on{background:var(--primary);border-color:var(--primary)}.ex-imp-s{margin-top:8px;font-weight:700;line-height:1.5;word-break:break-word}.ex-imp-n{margin-top:6px;padding:6px 10px;border-radius:10px;background:#ffb34726;color:#ffd08a;font-size:13px;font-weight:700}
+
+/* ---- import review grouping ---- */
+.ex-imp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ex-imp-chip{min-height:28px!important;padding:0 10px!important;font-size:12.5px!important;pointer-events:none}
+.ex-imp-gh{margin:16px 0 2px;font-weight:800;font-size:13.5px;color:var(--muted)}.ex-imp-gh span{font-weight:800;color:var(--primary)}
+/* ===== desktop (>=1024px) ===== */
+@media (min-width:1024px){
+ html.tch #view>.screen.ex-t{padding-inline:max(40px,calc((100% - 1200px)/2));column-count:auto!important}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot)){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;align-content:start;align-items:start}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ob-top,html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ex-addrow,html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.empty,html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.au-err{grid-column:1/-1}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ex-addrow{display:flex;gap:12px;margin:0 0 6px!important}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ex-addrow>.btn{flex:none;width:auto!important;min-width:230px}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ex-row{grid-column:auto!important;grid-row:auto!important}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.empty,html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.au-err{grid-row:auto!important}
+ html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.empty{margin:0;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+ html.tch #view>.screen.ex-t .ex-row{margin:0;height:100%}
+ html.tch #view>.screen.ex-t:has(>.tq-foot){display:block!important;padding-inline:max(40px,calc((100% - 1000px)/2));padding-bottom:104px}
+ html.tch #view>.screen.ex-t>.tq-foot{position:sticky!important;bottom:14px;top:auto!important;inset-inline:auto!important;width:auto!important;display:flex;flex-direction:row!important;gap:10px;padding:10px;border-radius:18px;background:var(--card,#1d1a4a);border:1px solid var(--line);box-shadow:0 10px 30px #00000066}
+ html.tch #view>.screen.ex-t>.tq-foot>*{flex:1 1 0!important;min-height:48px;width:auto!important}
+ html.tch #view>.screen.ex-imp>.ex-imp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:12px;align-items:start;margin-top:6px}
+ html.tch #view>.screen.ex-imp>.ex-imp-grid>.ex-imp-gh{grid-column:1/-1;margin:10px 0 0}
+ html.tch #view>.screen.ex-imp .ex-imp-it{margin-top:0}
+}
+.ex-empty-act{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}.ex-empty-act .btn{flex:none;width:auto!important;min-width:210px}
+@media (min-width:1024px){html.tch #view>.screen.ex-t:not(:has(>.tq-foot))>.ex-empty{min-height:320px}}
+@media (max-width:520px){.ex-addrow .btn{white-space:nowrap;font-size:13.5px;padding-inline:10px}}
+@media (min-width:1024px){
+ html.tch #view>.screen.ex-imp{display:block!important;padding-inline:max(40px,calc((100% - 1040px)/2))!important;padding-bottom:104px}
+ html.tch #view>.screen.ex-imp>.ex-imp-pick,html.tch #view>.screen.ex-imp>.ex-imp-run,html.tch #view>.screen.ex-imp>.au-err{max-width:760px;margin-inline:auto}
+ html.tch #view>.screen.ex-imp>.ex-imp-pick .ex-seg .btn{width:auto!important;flex:1 1 0;min-width:0}
+}
 
 </style>
 <script id="kx-exam-js">
@@ -8831,13 +8766,18 @@ function vExImp(){var I=EXT.imp||{st:"pick"};
  else if(I.st==="run")body='<div class="card ex-imp-run">'+(I.thumb?'<img class="ex-imp-th" src="'+I.thumb+'" alt="">':"")+'<div style="flex:1"><b id="exImpMsg">'+esc(I.msg)+'</b><div class="ex-bar"><i id="exImpBar" style="width:'+Math.round((I.pct||0)*100)+'%"></i></div><small class="hint">أول مرة يحتاج بضع ثوانٍ لتجهيز المحرك.</small></div></div>';
  else if(I.st==="err")body='<div class="au-err">'+esc(I.err)+'</div>'+pick;
  else{var n=I.items.filter(function(x){return x.on}).length;
-  body='<div class="card ex-imp-top">'+(I.thumb?'<img class="ex-imp-th" src="'+I.thumb+'" alt="">':"")+'<div style="flex:1"><b>تم التعرف على '+I.items.length+' سؤال</b><small class="hint">دقة القراءة التقريبية '+(I.conf||0)+'%. راجع كل سؤال قبل الإضافة؛ ستكمل الإجابات الصحيحة في المحرر.</small></div></div>'+
+  var itm=function(x,i,k){return'<div class="card ex-imp-it '+(x.on?"":"off")+'"><div class="ex-imp-h"><button type="button" class="ex-ck '+(x.on?"on":"")+'" data-act="ex_ick" data-i="'+i+'" aria-label="تحديد">'+(x.on?"✓":"")+'</button><span class="qe-n en">'+(k+1)+'</span><select class="inp" data-ei="'+i+'">'+TY.map(function(t){return'<option value="'+t[0]+'" '+(t[0]===x.t?"selected":"")+'>'+t[1]+'</option>'}).join("")+'</select></div><div class="ex-imp-s en" dir="auto">'+esc(sumQ(x.q))+'</div>'+(x.note?'<div class="ex-imp-n">'+esc(x.note)+'</div>':"")+'</div>'};
+  var lab=function(t){var m=TY.filter(function(z){return z[0]===t})[0];return m?m[1]:"نوع آخر"};
+  var grp=[];TY.forEach(function(t){var idx=[];I.items.forEach(function(x,i){if(x.t===t[0])idx.push(i)});if(idx.length)grp.push({t:t[0],idx:idx})});
+  I.items.forEach(function(x,i){if(!TY.some(function(t){return t[0]===x.t})){var g=grp.filter(function(z){return z.t===x.t})[0];if(!g){g={t:x.t,idx:[]};grp.push(g)}g.idx.push(i)}});
+  var chips=grp.map(function(g){return'<span class="ex-chip on ex-imp-chip">'+esc(lab(g.t))+' <b class="en">'+g.idx.length+'</b></span>'}).join("");
+  body='<div class="card ex-imp-top">'+(I.thumb?'<img class="ex-imp-th" src="'+I.thumb+'" alt="">':"")+'<div style="flex:1"><b>تم التعرف على '+I.items.length+' سؤال وتصنيفها</b><small class="hint">دقة القراءة التقريبية '+(I.conf||0)+'%. راجع كل سؤال قبل الإضافة؛ ستكمل الإجابات الصحيحة في المحرر.</small>'+(chips?'<div class="ex-imp-chips">'+chips+'</div>':"")+'</div></div>'+
   (I.items.length?"":'<div class="empty"><b>لم أتعرف على أسئلة واضحة</b><p class="help">عدّل النص المقروء بالأسفل ثم اضغط إعادة التحليل، أو صوّر الصفحة من جديد.</p></div>')+
-  I.items.map(function(x,i){return'<div class="card ex-imp-it '+(x.on?"":"off")+'"><div class="ex-imp-h"><button type="button" class="ex-ck '+(x.on?"on":"")+'" data-act="ex_ick" data-i="'+i+'" aria-label="تحديد">'+(x.on?"✓":"")+'</button><span class="qe-n en">'+(i+1)+'</span><select class="inp" data-ei="'+i+'">'+TY.map(function(t){return'<option value="'+t[0]+'" '+(t[0]===x.t?"selected":"")+'>'+t[1]+'</option>'}).join("")+'</select></div><div class="ex-imp-s en" dir="auto">'+esc(sumQ(x.q))+'</div>'+(x.note?'<div class="ex-imp-n">'+esc(x.note)+'</div>':"")+'</div>'}).join("")+
+  '<div class="ex-imp-grid">'+function(){var k=0;return grp.map(function(g){return'<div class="ex-imp-gh">'+esc(lab(g.t))+' <span class="en">'+g.idx.length+'</span></div>'+g.idx.map(function(i){return itm(I.items[i],i,k++)}).join("")}).join("")}()+'</div>'+
   '<div class="card"><div class="qe-h" style="margin:0"><b>النص المقروء من الصورة</b><button type="button" class="pill" data-act="ex_itx">'+(I.showTx?"إخفاء":"عرض وتعديل")+'</button></div>'+(I.showTx?'<textarea class="inp en" id="exImpTx" dir="ltr" rows="9" style="margin-top:8px">'+esc(I.text)+'</textarea><button class="pill" style="margin-top:8px" data-act="ex_ire">إعادة التحليل</button>':"")+'</div>'+
   '<div class="ex-seg" style="margin-top:6px"><button class="pill" data-act="ex_ipic">صورة أخرى</button><button class="pill" data-act="ex_icam">تصوير صفحة أخرى</button></div>'+
   '<div class="tq-foot"><button class="btn ghost" data-act="ex_iback">إلغاء</button><button class="btn" data-act="ex_iadd" '+(n?"":"disabled")+'>إضافة المحدد ('+n+') للاختبار</button></div>'}
- return'<div class="screen au tc tq-edit ex-t"><div class="ob-top"><button class="pill" data-act="ex_iback">'+ic("arrow")+' رجوع</button><b>استيراد من صورة</b></div>'+body+'</div>'}
+ return'<div class="screen au tc tq-edit ex-t ex-imp"><div class="ob-top"><button class="pill" data-act="ex_iback">'+ic("arrow")+' رجوع</button><b>استيراد من صورة</b></div>'+body+'</div>'}
 
 /* ---------- teacher ---------- */
 function exLoad(f){var e=tSess();if(!e||EXT.loading||EXT.list&&!f)return;EXT.loading=!0;EXT.err="";
@@ -8845,7 +8785,8 @@ function exLoad(f){var e=tSess();if(!e||EXT.loading||EXT.list&&!f)return;EXT.loa
 function exCount(q){return(q.questions||[]).length}
 function vExList(){exLoad();var st={draft:["مسودة",""],published:["منشور","ok"],closed:["موقوف","bad"]};
  var rows=(EXT.list||[]).map(function(x){var s=st[x.status]||st.draft;return'<div class="card ex-row"><div class="ex-rt"><b>'+esc(x.title)+'</b><small>'+exCount(x)+' سؤال</small><span class="ex-gts">'+gTags(x)+'</span></div><span class="tag '+s[1]+'">'+s[0]+'</span><div class="ex-acts"><button class="pill" data-act="ex_edit" data-id="'+x.id+'">تعديل</button><button class="pill" data-act="ex_res" data-id="'+x.id+'">النتائج</button>'+(x.status==="published"?'<button class="pill" data-act="ex_stat" data-id="'+x.id+'" data-s="closed">إيقاف</button>':'<button class="pill go" data-act="ex_stat" data-id="'+x.id+'" data-s="published">نشر</button>')+'<button class="pill plain" data-act="ex_del" data-id="'+x.id+'">حذف</button></div></div>'}).join("");
- return'<div class="screen au tc ex-t"><div class="ob-top"><div><h2 style="margin:0;font-size:24px">الاختبارات</h2><small style="color:var(--muted);font-weight:700">صمّم اختبارًا بأنواع أسئلة الكتاب المدرسي ليحلّه طلاب فصلك</small></div></div><div class="ex-addrow" style="margin:2px 0 14px"><button class="btn" data-act="ex_new">'+ic("plus")+' اختبار جديد</button><button class="btn ghost" data-act="ex_impnew">'+ic("camera")+' استيراد من صورة</button></div>'+(EXT.err?'<div class="au-err">'+esc(EXT.err)+'</div>':"")+(EXT.loading&&!EXT.list?'<div class="empty"><b>جارٍ التحميل...</b></div>':rows||'<div class="empty"><b>لا توجد اختبارات بعد</b><p class="help">اضغط اختبار جديد لتضيف الأسئلة بنفسك، أو استيراد من صورة لتصوّر صفحة من الكتاب ويصنع التطبيق الأسئلة لك.</p></div>')+'</div>'+tcTabbar()}
+ var acts='<button class="btn" data-act="ex_new">'+ic("plus")+' اختبار جديد</button><button class="btn ghost" data-act="ex_impnew">'+ic("camera")+' استيراد من صورة</button>';
+ return'<div class="screen au tc ex-t"><div class="ob-top"><div><h2 style="margin:0;font-size:24px">الاختبارات</h2><small style="color:var(--muted);font-weight:700">صمّم اختبارًا بأنواع أسئلة الكتاب المدرسي ليحلّه طلاب فصلك</small></div></div>'+(rows?'<div class="ex-addrow" style="margin:2px 0 14px">'+acts+'</div>':"")+(EXT.err?'<div class="au-err">'+esc(EXT.err)+'</div>':"")+(EXT.loading&&!EXT.list?'<div class="empty"><b>جارٍ التحميل...</b></div>':rows||'<div class="empty ex-empty"><b>لا توجد اختبارات بعد</b><p class="help">اضغط اختبار جديد لتضيف الأسئلة بنفسك، أو استيراد من صورة لتصوّر صفحة من الكتاب ويصنع التطبيق الأسئلة لك.</p><div class="ex-empty-act">'+acts+'</div></div>')+'</div>'+tcTabbar()}
 function fld(l,p,v,o){o=o||{};var a='data-ef="'+p+'" value="'+esc(v)+'"';var h=o.ta?'<textarea class="inp'+(o.en?' en':'')+'" rows="'+(o.rows||3)+'" '+(o.en?'dir="ltr" ':'dir="auto" ')+'data-ef="'+p+'" placeholder="'+esc(o.ph||"")+'">'+esc(v)+'</textarea>':'<input class="inp'+(o.en?' en':'')+'" '+(o.en?'dir="ltr" ':'dir="auto" ')+(o.num?'type="number" inputmode="numeric" ':'')+a+' placeholder="'+esc(o.ph||"")+'">';return'<div class="field"><label>'+l+'</label>'+h+(o.hint?'<div class="hint">'+o.hint+'</div>':"")+'</div>'}
 function picF(q){return'<div class="field"><label>الصورة أو الرمز</label><div class="ex-pic">'+(q.img?'<img src="'+q.img+'" alt=""><button class="pill plain" data-act="ex_imgx">إزالة</button>':'<input class="inp en" dir="ltr" maxlength="6" data-ef="em" value="'+esc(q.em||"")+'" placeholder="رمز مثل *"><button class="pill" data-act="ex_img">رفع صورة</button>')+'</div></div>'}
 function optsF(q,path,k){var o=path?q[path]:q.o,pre=(path||"o");return'<div class="field"><label>الخيارات (اضغط الدائرة لتحديد الصحيح)</label>'+o.map(function(x,i){return'<div class="ex-opt"><button type="button" class="ex-rad '+(k.c===i?"on":"")+'" data-act="ex_c" data-p="'+(k.pre||"")+'" data-i="'+i+'" aria-label="الصحيح"></button><input class="inp" dir="auto" data-ef="'+(k.pre?k.pre+".":"")+'o.'+i+'" value="'+esc(x)+'" placeholder="الخيار '+(i+1)+'">'+(o.length>2?'<button class="sm del" data-act="ex_orm" data-p="'+(k.pre||"")+'" data-i="'+i+'">'+ic("close")+'</button>':"")+'</div>'}).join("")+(o.length<4?'<button class="pill" data-act="ex_oadd" data-p="'+(k.pre||"")+'">+ خيار</button>':"")+'</div>'}
@@ -9068,3 +9009,4 @@ var r0=render;render=function(e){if(EXS.on&&EXS.qs){var v=document.getElementByI
 })();
 
 </script>
+
