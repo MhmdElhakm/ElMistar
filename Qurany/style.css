@@ -6162,3 +6162,33 @@ body.open .drawer { transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), 
 #verseSearchResults .sname.q.q-plain{font-family:"Amiri Quran","Amiri","Scheherazade New","Traditional Arabic","Noto Naskh Arabic",serif;font-size:21px}
 #verseSearchResults .sname.q:not(.q-plain){font-size:21px}
 #verseSearchResults .search-results-info{color:var(--muted,#8f806d);font-weight:700}
+
+/* القائمة الجانبية: ثلثا عرض الشاشة */
+.drawer { width: clamp(280px, 66.667vw, 520px) !important; max-width: 100vw; }
+
+/* تناسق بطاقات القائمة الجانبية: نفس الهوامش والزوايا والظل والمسافات */
+#paneSettings .integrated-services,
+#paneSettings .settings-card,
+#paneSettings #homeTasksSection {
+  margin: 0 10px 10px !important;
+  border-radius: 16px !important;
+}
+#paneSettings .integrated-services { margin-top: 10px !important; }
+#paneSettings .integrated-services,
+#paneSettings .settings-card {
+  padding: 12px !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.055) !important;
+}
+#paneSettings #homeTasksSection { padding: 0 !important; }
+#paneSettings #tasksApp { margin: 0 !important; padding: 0 !important; }
+#paneSettings .settings, #paneSettings .settings-body { margin: 0 !important; padding: 0 !important; }
+#paneSettings .settings-card-head,
+#paneSettings .recitation-title strong { font-size: 14px; }
+#paneSettings .integrated-service-card,
+#paneSettings .scroll-toggle,
+#paneSettings .scroll-speed-options,
+#paneSettings select,
+#paneSettings .recitation-actions button { border-radius: 12px; }
+
+/* إخفاء عنوان «الرئيسية» أعلى القائمة */
+.drawer:has(#paneSettings:not([hidden])) .d-title { display: none !important; }

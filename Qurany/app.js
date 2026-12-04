@@ -1019,6 +1019,11 @@
           .icon-btn{display:grid;place-items:center;width:30px;height:30px;flex:none;border:0;border-radius:9px;background:color-mix(in srgb,var(--green) 9%,var(--panel));color:var(--green);padding:0}
           .manage-actions{display:grid;gap:8px}.secondary{min-height:42px;border:1px solid color-mix(in srgb,var(--green) 35%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--green) 7%,var(--card));color:var(--green);font-weight:800}
           @media(max-width:360px){.app{padding:9px}.stats{gap:4px}.icon-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+          /* تناسق مع بطاقات القائمة */
+          .app{padding:0!important;gap:8px!important}
+          .hero{padding:12px!important;border-radius:16px!important;box-shadow:0 5px 16px rgba(0,0,0,.055)}
+          .hero-icon{width:38px!important;height:38px!important;border-radius:12px!important;font-size:19px!important}
+          .hero h3{font-size:14px!important}.hero p{font-size:11.5px!important}
         </style>
         <main class="app${state.collapsed ? ' is-collapsed' : ''}">
           <header class="hero hero-toggle" data-action="toggle-tasks" role="button" tabindex="0" aria-expanded="${state.collapsed ? 'false' : 'true'}"><div class="hero-title"><span class="hero-icon">🌿</span><div><h3>رتّب يومك واطمئن</h3><p>خطوات صغيرة، وأوقات مباركة</p></div><span class="hero-chev" aria-hidden="true">‹</span></div></header>
@@ -6316,6 +6321,8 @@
     closeV();
     body.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
+    /* مدخل سجلّ مع لمسة المستخدم حتى يُغلق زر الرجوع القائمة بدل الخروج */
+    try { history.pushState({ huda: 'drawer' }, ''); } catch (e) {}
     show('settings');
     var h = document.querySelector('#paneSurahs .srow.here');
     if (h && !$('paneSurahs').hidden)
@@ -11537,7 +11544,13 @@
         marks.hidden = true;
       };
     var cls = document.body.classList;
-    if (cls.contains('open') || cls.contains('vs'))
+    if (cls.contains('open'))
+      return function () {
+        cls.remove('open');
+        var d = document.getElementById('drawer');
+        if (d) d.setAttribute('aria-hidden', 'true');
+      };
+    if (cls.contains('vs'))
       return function () {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       };
