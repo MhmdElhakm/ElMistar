@@ -541,7 +541,7 @@ WORDS_JSON: `+JSON.stringify(e)}function photoPrompt(e){return'The image is a ph
      <input class="inp en" id="wIn" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="اكتب كلمة أو عدة كلمات" value="${esc(WIN)}"></div>
     <p class="help">افصل بين الكلمات بفاصلة. يترجم التطبيق كل كلمة ويحدد إن كانت فعلًا مع ماضيه، وتراجعها وتعدّلها قبل الإضافة.</p>
     <div class="srcs"><button class="src gal" data-act="photo" data-m="gal">${ic("image")}<b>من معرض الصور</b><small>اختر صورة جاهزة</small></button>
-     <button class="src rec" data-kxr="recog"><b>عرّف الشيء بالصورة</b><small>صوّر أي حاجة والتطبيق يقول اسمها</small></button><button class="src cam" data-act="photo" data-m="cam">${ic("camera")}<b>صوّر صفحة الكتاب</b><small>استخرج الكلمات المهمة</small></button></div>
+     <button class="src cam" data-act="photo" data-m="cam">${ic("camera")}<b>صوّر صفحة الكتاب</b><small>استخرج الكلمات المهمة</small></button></div>
     <p class="help" style="font-size:13px">${t?"تُقرأ الصورة ثم تُترجم الكلمات تلقائيًا.":"تُقرأ الصورة على جهازك دون إنترنت، وتُترجم الكلمات من قاموس مدمج."}</p>
    </div>
    <div class="sec-h"><h3>قائمتي</h3><small>${e.length?"اضغط الدائرة عند حفظ الكلمة":""}</small></div>
@@ -659,7 +659,7 @@ const meta=document.querySelector('meta[name="kx-build"]'),B=meta?meta.content:"
  who=()=>{let c=null,f=null;try{c=sbSess()}catch{}try{f=tSess()}catch{}return{c,f,any:!!(c||f)}},
  signOutAll=async()=>{const{c,f}=who();
   try{if(c){const p=DIR.cur;try{await Promise.race([sbPush(),new Promise(h=>setTimeout(h,3500))])}catch{}try{await Promise.race([sbLogout(),new Promise(h=>setTimeout(h,3500))])}catch{}try{sbSetSess(null)}catch{}if(p){DIR.ids=DIR.ids.filter(h=>h!==p);try{localStorage.removeItem("kalimo-u-"+p)}catch{}DIR.cur=DIR.ids[0]||null,saveDir()}}}catch{}
-  try{f&&tSet(null),ss(TM_KEY,"0")}catch{}},
+  try{f&&window.__kxClFlush&&await Promise.race([window.__kxClFlush(),new Promise(h=>setTimeout(h,3500))])}catch{}try{f&&tSet(null),ss(TM_KEY,"0")}catch{}},
  css=()=>{if(document.getElementById("kxUpdCss"))return;const e=document.createElement("style");e.id="kxUpdCss";e.textContent='#kxUpd{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:rgba(6,4,24,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);direction:rtl;animation:kxuf .2s ease-out}#kxUpd .kxu-c{width:min(360px,100%);box-sizing:border-box;text-align:center;padding:28px 22px 22px;border-radius:30px;background:var(--card,#1b1747);color:var(--text,#fff);border:1px solid var(--line,#ffffff26);box-shadow:0 24px 60px #000a;animation:kxup .28s cubic-bezier(.2,.9,.3,1.2)}#kxUpd .kxu-i{width:68px;height:68px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6c5cff,#a08cff);box-shadow:0 8px 22px #6c5cff66}#kxUpd .kxu-i svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#kxUpd h3{margin:0 0 8px;font-size:22px;font-weight:800}#kxUpd p{margin:0 0 18px;font-size:15px;line-height:1.7;color:var(--muted,#b9b4e6)}#kxUpd button{width:100%;min-height:54px;border:0;border-radius:18px;font:inherit;font-size:17px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(180deg,#7d6dff,#5a49ee);box-shadow:0 5px 0 #3b2fb0}#kxUpd button:active{transform:translateY(3px);box-shadow:0 2px 0 #3b2fb0}#kxUpd button:disabled{opacity:.75;cursor:wait}#kxUpd small{display:block;margin-top:12px;font-size:12.5px;color:var(--muted,#b9b4e6)}@keyframes kxuf{from{opacity:0}}@keyframes kxup{from{opacity:0;transform:translateY(14px) scale(.94)}}';document.head.appendChild(e)},
  ask=go=>{if(document.getElementById("kxUpd"))return;css();
   const d=document.createElement("div");d.id="kxUpd";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-labelledby","kxUpdT");
@@ -2254,7 +2254,7 @@ function kxPcOk(){const ok=document.getElementById("kxPcOk"),inp=document.getEle
 async function auGo(t){if(AUTH.busy)return;const e=AUTH.mode==="up";if(!e&&!(t&&t.email))return auSearch();const s=e?AUTH.name.trim().replace(/\s+/g," "):String(t.name||"طالب"),a=normPhone(AUTH.phone);if(e&&!REG.photo){const o=document.getElementById("auPhoto");return o&&(o.classList.add("need"),o.scrollIntoView({block:"center",behavior:"smooth"})),auErr("أضف صورتك الشخصية لإكمال التسجيل.")}if(e&&s.length<2)return auErr("اكتب اسم الطالب (حرفان على الأقل).","auName");if(e&&AUTH.grade==="")return auErr("اختر الصف الدراسي من القائمة.","auGrade");if(!a)return auErr("اكتب رقم هاتف صحيحًا، مثل 01012345678.","auPhone");if(e){const kc=kxPcCheck(a);if(kc)return auErr(kc,"auCode")}if(navigator.onLine===!1)return auErr("لا يوجد اتصال بالإنترنت. تحتاج الاتصال لإنشاء الحساب أو الدخول.");auErr(""),auBusy(!0);const n=auKnownSessions(),i=sbKey();let l=null;try{l=localStorage.getItem(i)}catch{}const c=()=>{try{l===null?localStorage.removeItem(i):localStorage.setItem(i,l)}catch{}};let r=!1;try{const o=e?sbEmailOf(a,s):t.email;let d;if(e)d=await sbAuth("up",o,sbAutoPw2(o));else try{d=await sbAuth("in",o,sbAutoPw2(o))}catch(H){if(/Invalid login credentials/i.test(H&&H.message||""))d=await sbAuth("in",o,sbAutoPw(a,s));else throw H}if(d.confirm)throw new Error("Email not confirmed");const u=sbSess();if(!u)throw new Error("no-session");let p=null;if(!e){const H=Object.keys(n).find(lt=>n[lt].uid===u.uid);if(H){const lt=Object.assign({},u,{sm:n[H].sm||0});if(H===DIR.cur)sbSetSess(lt);else{c();try{localStorage.setItem("kx-sb-"+H,JSON.stringify(lt))}catch{}switchUser(H)}REG={on:!1,add:!1,edit:!1,name:"",grade:"",phone:"",photo:"",err:""},Object.assign(AUTH,{name:"",phone:"",pass:"",pass2:"",err:"",found:null}),render(),toast("تم تسجيل الدخول"),sbRefreshBoard();return}const nt=await sbApi("/rest/v1/profiles?select=name,grade,avatar&id=eq."+u.uid);if(!nt.ok)throw await sbDbErr(nt);const it=await sbApi("/rest/v1/user_data?select=state&user_id=eq."+u.uid);if(!it.ok)throw await sbDbErr(it);const W=(await nt.json())[0]||null,Z=(await it.json())[0]||null;p={prow:W,state:Z&&Z.state&&typeof Z.state=="object"?Z.state:null}}const f=p&&p.prow,b=p&&p.state&&p.state.profile;if(REG.name=s.slice(0,30),REG.phone=a,e)REG.grade=String(AUTH.grade);else{const H=f&&f.grade?f.grade-1:b&&typeof b.grade=="number"?b.grade:0;REG.grade=String(Math.max(0,Math.min(GRADES.length-1,H))),REG.photo=f&&f.avatar||"",f&&f.name&&(REG.name=f.name.slice(0,30))}if(REG.err="",regSubmit(),REG.err)throw new Error(REG.err);r=!0;const x=sbKey();try{localStorage.setItem(x,JSON.stringify(Object.assign({},u,{sm:0})))}catch{}if(x!==i&&c(),e)await sbPush();else if(p.state)if(sbEmpty(S)){const H=p.state;H.profile=Object.assign({},H.profile||{},{id:DIR.cur,name:S.profile.name,grade:S.profile.grade,phone:S.profile.phone}),sbApply(H,f&&f.avatar||null),toast("تم تحميل تقدمك من حسابك")}else await sbPull(!1);else await sbPush();Object.assign(AUTH,{name:"",grade:"",phone:"",pass:"",pass2:"",err:"",found:null}),sbRefreshBoard(),render()}catch(o){r||c(),auBusy(!1);let d=/^cls:/.test(o&&o.message||"")?o.message.slice(4):sbMsg(o&&o.message);!e&&/Invalid login credentials/i.test(o&&o.message||"")&&(d="تعذّر الدخول إلى هذا الحساب. حاول مرة أخرى أو أنشئ حسابًا جديدًا."),auErr(d)}finally{AUTH.busy=!1}}async function auLogout(){if(!sbSess())return;const t=await sbPush();if(!t&&SBP.err&&!await kxConfirm("تعذّر رفع آخر تقدم إلى حسابك ("+SBP.err+"). هل تريد تسجيل الخروج وفقدان آخر التغييرات؟",{ok:"تسجيل الخروج",cancel:"رجوع",danger:1})||t&&!await kxConfirm("سيتم تسجيل الخروج من هذا الجهاز. تقدمك محفوظ في حسابك ويمكنك استعادته بتسجيل الدخول. متابعة؟",{ok:"تسجيل الخروج",cancel:"رجوع",danger:1}))return;const e=DIR.cur;await sbLogout(),DIR.ids=DIR.ids.filter(s=>s!==e);try{localStorage.removeItem("kalimo-u-"+e)}catch{}DIR.cur=DIR.ids[0]||null,saveDir(),KEY=DIR.cur?"kalimo-u-"+DIR.cur:"kalimo-new",S=DIR.cur?load():fresh(),DIR.cur||(S.onboarded=!0),G=null,TAB="train",PV="main",BOX=null,CONF=null,REG={on:!1,add:!1,edit:!1,name:"",grade:"",phone:"",photo:"",err:""},Object.assign(AUTH,{mode:"in",name:"",grade:"",phone:"",pass:"",pass2:"",err:""}),SBL.list=null,SBL.key=null,render(),toast("تم تسجيل الخروج")}document.addEventListener("click",async t=>{const e=t.target.closest&&t.target.closest('[data-act^="au_"]');if(!e)return;t.stopPropagation(),t.preventDefault();const s=e.dataset.act;if(s==="au_mode"){if(AUTH.busy)return;AUTH.mode=e.dataset.m==="in"?"in":"up",AUTH.err="",AUTH.found=null,AUTH.pass2="",render();return}if(s==="au_eye"){const a=e.closest(".au-in"),n=a&&a.querySelector("input");if(!n)return;const i=n.type==="password";n.type=i?"text":"password",e.innerHTML=i?AUI.eyeoff:AUI.eye,e.setAttribute("aria-pressed",String(i));const l=document.getElementById(n.id==="auPass"?"auPass2":"auPass");l&&l.closest(".au-in")&&(l.type=n.type);return}if(s==="au_pc"){kxPcOpen();return}if(s==="au_pc_ok"){kxPcOk();return}if(s==="au_go"){auGo();return}if(s==="au_out"){auLogout();return}},!0),document.addEventListener("input",t=>{const e=t.target,s=e&&e.id;if(!(!s||s.slice(0,2)!=="au")){if(s==="auName")AUTH.name=e.value;else if(s==="auGrade")AUTH.grade=e.value;else if(s==="auPhone")AUTH.phone=e.value;else if(s==="auPass"){AUTH.pass=e.value;const a=document.getElementById("auMeter");if(a){const n=auStrength(e.value);a.dataset.s=n,a.querySelector("small").textContent=e.value?"قوة الرمز السري: "+["","ضعيف","مقبول","جيد","قوي"][n]:"استخدم 6 أحرف أو أرقام على الأقل"}}else if(s==="auCode"){AUTH.cin=e.value;AUTH._pcOk=0;const ko=document.getElementById("kxPcOk");ko&&(ko.hidden=!0,ko.textContent="",ko.classList.remove("bad"));const go=document.getElementById("kxPcGo");go&&(go.disabled=!1,go.removeAttribute("aria-disabled"),go.classList.remove("kx-off","kx-done"),go.textContent="تأكيد")}else s==="auPass2"&&(AUTH.pass2=e.value);AUTH.err&&auErr("")}}),document.addEventListener("keydown",t=>{t.key==="Enter"&&t.target&&/^au(Name|Phone|Pass|Pass2)$/.test(t.target.id)&&(t.preventDefault(),auGo())});function auAccountCard(){const t=sbSess(),e=S.profile||{},s=`<button type="button" class="pill au-edit" data-act="rgedit" aria-label="تعديل الملف الشخصي">${ic("pencil")}</button>`;if(t){const a=aucRow(),n=/هل لديك كود/.test(a)?"":(a.match(/<b>([^<]*)<\/b>/)||[])[1]||"",i=SBP.err?esc(SBP.err):n?esc(n):esc(GRADES[e.grade]||"حسابك متصل");return`<div class="card au-acc ok au-fold${window.AUO?" open":""}" id="auFold">
     <div class="au-prof au-hd"><span class="au-avw">${av(e,64)}<i class="au-cl" title="حسابك متصل">${AUI.cloud}</i></span><div class="au-pn"><b>${esc(e.name||S.name)}</b><div class="au-chips">${GRADES[e.grade]?`<span class="au-chip">${esc(GRADES[e.grade])}</span>`:""}${n?`<span class="au-chip cl">${esc(n)}</span>`:""}</div><small class="au-ok"><i class="au-pls"></i>${SBP.err?esc(SBP.err):"حسابك متصل"}</small></div><div class="au-ctl">${s}<button type="button" class="au-chev au-tg2" data-act="au_t" aria-expanded="${window.AUO?"true":"false"}" aria-label="الفصل والمزيد">${ic("chev")}</button></div></div>
     <div class="au-body"><div class="au-bi">${a}</div></div>
-    <div class="au-act"><button class="btn ghost au-sync" data-act="sb_sync">${ic("spark")} مزامنة الآن</button><button class="btn ghost au-out" data-act="kx_out">${ic("arrow")} تسجيل الخروج</button></div></div>`}return`<div class="card au-acc"><div class="au-prof">${av(e,56)}<div class="au-pn"><b>${esc(e.name||S.name)}</b><small>${esc(GRADES[e.grade]||"")}</small></div>${s}</div><div class="au-act"><button class="btn ghost au-out" style="grid-column:1/-1" data-act="kx_out">${ic("arrow")} تسجيل الخروج</button></div></div>`}document.addEventListener("click",t=>{const e=t.target.closest&&t.target.closest('[data-act="au_t"]');if(!e)return;t.stopPropagation(),t.preventDefault();const s=document.getElementById("auFold");window.AUO=!window.AUO,s&&(s.classList.toggle("open",window.AUO),e.setAttribute("aria-expanded",window.AUO?"true":"false"))},!0);{const t=vMe;vMe=function(){return t().replace(/<button class="kx-prof"[\s\S]*?<\/button>/,"").replace('<div class="bgrid">',auAccountCard()+'<div class="bgrid">')}}const TS_KEY="kx-teacher-sess",TM_KEY="kx-teacher-mode",TCH={on:!1,mode:"in",name:"",phone:"",err:"",busy:!1,me:null,list:null,ph:{},loading:!1,loadErr:""},tSess=()=>{try{return JSON.parse(localStorage.getItem(TS_KEY)||"null")}catch{return null}},tSet=t=>{try{t?localStorage.setItem(TS_KEY,JSON.stringify(t)):localStorage.removeItem(TS_KEY)}catch{}},tAuthPhone=t=>{const e=sbDig(t);return e.startsWith("0020")?"+"+e.slice(2):e.startsWith("20")&&e.length===12?"+"+e:/^01[0125]\d{8}$/.test(e)||e.startsWith("0")&&e.length===11?"+20"+e.slice(1):e.length>=10&&e.length<=15?"+"+e:""},tAuthEmail=t=>"teacher-"+sbPhone(t)+"@kalimaty.app",tAuthPassword=t=>sbAutoPw2(t);function tMsg(t){if(t=String(t||""),/email_provider_disabled|email signups?.*(disabled|not enabled)|signups?.*(disabled|not allowed)/i.test(t))return"في Supabase: Authentication ← Sign In / Providers ← Email، فعّل Email signups وأوقف Confirm email.";if(/email not confirmed|email.*confirmation|confirmation.*email/i.test(t))return"أوقف Confirm email في إعدادات Email في Supabase Authentication.";if(/invalid login credentials/i.test(t))return"لا يوجد حساب معلم لهذا الرقم، أو تعذّر تسجيل الدخول. اختر «إنشاء حساب» إذا لم تسجّل من قبل.";if(/already registered|already been registered/i.test(t))return"هذا الرقم مسجّل بالفعل؛ اختر «تسجيل الدخول».";if(/^db:/.test(t)){const e=t.match(/^db:(\d+):([^:]*):/)||[],s=e[2]||"",a=e[1]||"";if(["PGRST204","PGRST202","42703","42883","PGRST205","42P01"].includes(s)||a==="404")return"ميزة المعلمين غير مفعّلة بعد في قاعدة البيانات. شغّل ملف teacher_setup.sql في Supabase.";if(s==="42501"||a==="403")return"ليست لديك صلاحية لهذه العملية. شغّل ملف teacher_setup.sql كاملًا."}return/^tc:/.test(t)?t.slice(3):sbMsg(t)}async function tRefresh(){const t=tSess();if(!t||!t.refresh_token)return null;try{const e=await sbRaw("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:t.refresh_token}});if(e.status===400||e.status===401||e.status===403)return tSet(null),null;if(!e.ok)return null;const s=await e.json();if(!s.access_token)return null;const a=Object.assign({},t,{access_token:s.access_token,refresh_token:s.refresh_token||t.refresh_token,expires_at:Date.now()+(s.expires_in||3600)*1e3});return tSet(a),a}catch{return null}}async function tApi(t,e,s){let a=tSess();if(!a)throw new Error("tc:انتهت الجلسة، سجّل الدخول من جديد.");a.expires_at&&a.expires_at-Date.now()<6e4&&(a=await tRefresh()||a);const n=await sbRaw(t,Object.assign({},e,{token:a.access_token}));if(n.status===401&&s!==!1&&await tRefresh())return tApi(t,e,!1);if(n.status===401)throw tSet(null),TCH.me=null,render(),new Error("tc:انتهت الجلسة، سجّل الدخول من جديد.");return n}async function tAuthErr(t){let e={};try{e=await t.json()}catch{}return new Error(e.msg||e.error_description||e.message||e.error||"http "+t.status)}async function tCreateProfile(t,e){const s=await tApi("/rest/v1/rpc/teacher_create_profile",{method:"POST",body:{p_name:t,p_class_name:e||""}});if(!s.ok)throw await sbDbErr(s);return s.json()}async function tLoadMe(){const t=tSess();if(!t)return null;const e=await tApi("/rest/v1/profiles?select=name,role,class_code,class_name,avatar&id=eq."+t.uid);if(!e.ok)throw await sbDbErr(e);return(await e.json())[0]||null}async function tLoadStudents(){const t=TCH.me;if(t){TCH.loading=!0,TCH.loadErr="",render(!0);try{const e=await tApi("/rest/v1/profiles?select=id,name,grade,xp,streak,avatar,updated_at&role=eq.student&class_code=eq."+encodeURIComponent(t.class_code)+"&order=xp.desc,name.asc&limit=500");if(!e.ok)throw await sbDbErr(e);TCH.list=await e.json(),TCH.ph={};const s=await tApi("/rest/v1/user_data?select=user_id,profile:state->profile,pet:state->pet,sx:state->xp&limit=500");s.ok&&(await s.json()).forEach(a=>{TCH.ph[a.user_id]=a.profile&&a.profile.phone||"",a.pet&&a.pet.sp&&pvSet(a.user_id,{pet:Object.assign({},a.pet,{x:a.sx})})}),TCH.list.forEach(a=>pvSet(a.id,{name:a.name,grade:(a.grade||1)-1,xp:a.xp||0,photo:a.avatar||""}))}catch(e){TCH.loadErr=tMsg(e.message)}TCH.loading=!1,render(!0)}}async function tBoot(){try{const t=await tLoadMe();if(!t||t.role!=="teacher"){tSet(null),TCH.me=null,TCH.mode="in",render();return}TCH.me=t,render(),await tLoadStudents(),crDbPres()}catch(t){TCH.loadErr=tMsg(t.message),TCH.loading=!1,render()}}function tErr(t,e){TCH.err=t||"";const s=document.getElementById("tcErr");if(s&&(s.textContent=TCH.err,s.hidden=!TCH.err,TCH.err&&(s.classList.remove("shake"),s.offsetWidth,s.classList.add("shake"))),e){const a=document.getElementById(e);a&&a.focus()}}function tBusy(t){TCH.busy=t;const e=document.getElementById("tcGo");if(!e)return;e.disabled=t,e.classList.toggle("busy",t);const s=e.querySelector(".au-bt");s&&(s.textContent=t?"لحظات...":TCH.mode==="up"?"إنشاء حساب المعلم":"دخول المعلم")}async function tcGo(){if(TCH.busy)return;const t=TCH.mode==="up",e=TCH.name.trim().replace(/\s+/g," "),s=normPhone(TCH.phone),a=tAuthPhone(s);if(t&&e.length<2)return tErr("اكتب اسم المعلم (حرفان على الأقل).","tcName");if(!a)return tErr("اكتب رقم هاتف صحيحًا.","tcPhone");if(navigator.onLine===!1)return tErr("لا يوجد اتصال بالإنترنت.");tErr(""),tBusy(!0);const n=tSess();try{const i=tAuthEmail(a),l={email:i,password:tAuthPassword(i)};t&&(l.data={name:e,role:"teacher"});const c=await sbRaw(t?"/auth/v1/signup":"/auth/v1/token?grant_type=password",{method:"POST",body:l});if(!c.ok)throw await tAuthErr(c);const r=await c.json();if(!r.access_token)throw new Error("tc:Supabase لم يُرجع جلسة دخول. تأكد من تفعيل Email signups وإيقاف Confirm email.");if(!r.user||!r.user.id)throw new Error("تعذّر إنشاء جلسة المعلم في Supabase.");tSet({access_token:r.access_token,refresh_token:r.refresh_token,expires_at:Date.now()+(r.expires_in||3600)*1e3,uid:r.user&&r.user.id});let o=null;if(t)o=await tCreateProfile(e,"");else{o=await tLoadMe();const d=r.user.user_metadata||{};if(d.role==="teacher"&&(!o||o.role==="student"&&!o.class_code)&&(o=await tCreateProfile(d.name||"معلم","")),!o||o.role!=="teacher")throw tSet(null),new Error("tc:هذا الرقم غير مرتبط بحساب معلم. اختر «إنشاء حساب».")}TCH.me=o,TCH.list=null,TQ.list=null,tEnsureLocal(s),Object.assign(TCH,{err:"",name:"",phone:""});try{localStorage.setItem(TM_KEY,"1")}catch{}TCH.busy=!1,render(),toast(t?"تم إنشاء حساب المعلم":"تم تسجيل الدخول"),tLoadStudents()}catch(i){tSess()&&TCH.me||tSet(n),tBusy(!1),tErr(tMsg(i&&i.message))}finally{TCH.busy=!1}}function tOpen(){TCH.on=!0;try{localStorage.setItem(TM_KEY,"1")}catch{}tSess()&&!TCH.me?(render(),tBoot()):render()}function tBack(){TCH.on=!1;try{localStorage.setItem(TM_KEY,"0")}catch{}render()}async function tOut(){if(await kxConfirm("تسجيل الخروج من حساب المعلم؟",{ok:"خروج",cancel:"رجوع",danger:1})){tSet(null),Object.assign(TCH,{on:!1,mode:"in",name:"",phone:"",me:null,list:null,ph:{},err:"",tab:"class"}),TQ.list=null,TQ.view="list",TQ.edit=null;try{localStorage.setItem(TM_KEY,"0")}catch{}render(),toast("تم تسجيل الخروج")}}const tWaNum=t=>(t=String(t||"").replace(/\D/g,""),/^01\d{9}$/.test(t)?"2"+t:t);function tShareText(){return`انضم إلى فصلي في تطبيق Kalimaty 📚
+    <div class="au-act"><button class="btn ghost au-sync" data-act="sb_sync">${ic("spark")} مزامنة الآن</button><button class="btn ghost au-out" data-act="kx_out">${ic("arrow")} تسجيل الخروج</button></div></div>`}return`<div class="card au-acc"><div class="au-prof">${av(e,56)}<div class="au-pn"><b>${esc(e.name||S.name)}</b><small>${esc(GRADES[e.grade]||"")}</small></div>${s}</div><div class="au-act"><button class="btn ghost au-out" style="grid-column:1/-1" data-act="kx_out">${ic("arrow")} تسجيل الخروج</button></div></div>`}document.addEventListener("click",t=>{const e=t.target.closest&&t.target.closest('[data-act="au_t"]');if(!e)return;t.stopPropagation(),t.preventDefault();const s=document.getElementById("auFold");window.AUO=!window.AUO,s&&(s.classList.toggle("open",window.AUO),e.setAttribute("aria-expanded",window.AUO?"true":"false"))},!0);{const t=vMe;vMe=function(){return t().replace(/<button class="kx-prof"[\s\S]*?<\/button>/,"").replace('<div class="bgrid">',auAccountCard()+'<div class="bgrid">')}}const TS_KEY="kx-teacher-sess",TM_KEY="kx-teacher-mode",TCH={on:!1,mode:"in",name:"",phone:"",err:"",busy:!1,me:null,list:null,ph:{},loading:!1,loadErr:""},tSess=()=>{try{return JSON.parse(localStorage.getItem(TS_KEY)||"null")}catch{return null}},tSet=t=>{try{t?localStorage.setItem(TS_KEY,JSON.stringify(t)):localStorage.removeItem(TS_KEY)}catch{}},tAuthPhone=t=>{const e=sbDig(t);return e.startsWith("0020")?"+"+e.slice(2):e.startsWith("20")&&e.length===12?"+"+e:/^01[0125]\d{8}$/.test(e)||e.startsWith("0")&&e.length===11?"+20"+e.slice(1):e.length>=10&&e.length<=15?"+"+e:""},tAuthEmail=t=>"teacher-"+sbPhone(t)+"@kalimaty.app",tAuthPassword=t=>sbAutoPw2(t);function tMsg(t){if(t=String(t||""),/email_provider_disabled|email signups?.*(disabled|not enabled)|signups?.*(disabled|not allowed)/i.test(t))return"في Supabase: Authentication ← Sign In / Providers ← Email، فعّل Email signups وأوقف Confirm email.";if(/email not confirmed|email.*confirmation|confirmation.*email/i.test(t))return"أوقف Confirm email في إعدادات Email في Supabase Authentication.";if(/invalid login credentials/i.test(t))return"لا يوجد حساب معلم لهذا الرقم، أو تعذّر تسجيل الدخول. اختر «إنشاء حساب» إذا لم تسجّل من قبل.";if(/already registered|already been registered/i.test(t))return"هذا الرقم مسجّل بالفعل؛ اختر «تسجيل الدخول».";if(/^db:/.test(t)){const e=t.match(/^db:(\d+):([^:]*):/)||[],s=e[2]||"",a=e[1]||"";if(["PGRST204","PGRST202","42703","42883","PGRST205","42P01"].includes(s)||a==="404")return"ميزة المعلمين غير مفعّلة بعد في قاعدة البيانات. شغّل ملف teacher_setup.sql في Supabase.";if(s==="42501"||a==="403")return"ليست لديك صلاحية لهذه العملية. شغّل ملف teacher_setup.sql كاملًا."}return/^tc:/.test(t)?t.slice(3):sbMsg(t)}async function tRefresh(){const t=tSess();if(!t||!t.refresh_token)return null;try{const e=await sbRaw("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:t.refresh_token}});if(e.status===400||e.status===401||e.status===403)return tSet(null),null;if(!e.ok)return null;const s=await e.json();if(!s.access_token)return null;const a=Object.assign({},t,{access_token:s.access_token,refresh_token:s.refresh_token||t.refresh_token,expires_at:Date.now()+(s.expires_in||3600)*1e3});return tSet(a),a}catch{return null}}async function tApi(t,e,s){let a=tSess();if(!a)throw new Error("tc:انتهت الجلسة، سجّل الدخول من جديد.");a.expires_at&&a.expires_at-Date.now()<6e4&&(a=await tRefresh()||a);const n=await sbRaw(t,Object.assign({},e,{token:a.access_token}));if(n.status===401&&s!==!1&&await tRefresh())return tApi(t,e,!1);if(n.status===401)throw tSet(null),TCH.me=null,render(),new Error("tc:انتهت الجلسة، سجّل الدخول من جديد.");return n}async function tAuthErr(t){let e={};try{e=await t.json()}catch{}return new Error(e.msg||e.error_description||e.message||e.error||"http "+t.status)}async function tCreateProfile(t,e){const s=await tApi("/rest/v1/rpc/teacher_create_profile",{method:"POST",body:{p_name:t,p_class_name:e||""}});if(!s.ok)throw await sbDbErr(s);return s.json()}async function tLoadMe(){const t=tSess();if(!t)return null;const e=await tApi("/rest/v1/profiles?select=name,role,class_code,class_name,avatar&id=eq."+t.uid);if(!e.ok)throw await sbDbErr(e);return(await e.json())[0]||null}async function tLoadStudents(){const t=TCH.me;if(t){TCH.loading=!0,TCH.loadErr="",render(!0);try{const e=await tApi("/rest/v1/profiles?select=id,name,grade,xp,streak,avatar,updated_at&role=eq.student&class_code=eq."+encodeURIComponent(t.class_code)+"&order=xp.desc,name.asc&limit=500");if(!e.ok)throw await sbDbErr(e);TCH.list=await e.json(),TCH.ph={};const s=await tApi("/rest/v1/user_data?select=user_id,profile:state->profile,pet:state->pet,sx:state->xp&limit=500");s.ok&&(await s.json()).forEach(a=>{TCH.ph[a.user_id]=a.profile&&a.profile.phone||"",a.pet&&a.pet.sp&&pvSet(a.user_id,{pet:Object.assign({},a.pet,{x:a.sx})})}),TCH.list.forEach(a=>pvSet(a.id,{name:a.name,grade:(a.grade||1)-1,xp:a.xp||0,photo:a.avatar||""}))}catch(e){TCH.loadErr=tMsg(e.message)}TCH.loading=!1,render(!0)}}async function tBoot(){try{const t=await tLoadMe();if(!t||t.role!=="teacher"){tSet(null),TCH.me=null,TCH.mode="in",render();return}TCH.me=t,render(),await tLoadStudents(),crDbPres()}catch(t){TCH.loadErr=tMsg(t.message),TCH.loading=!1,render()}}function tErr(t,e){TCH.err=t||"";const s=document.getElementById("tcErr");if(s&&(s.textContent=TCH.err,s.hidden=!TCH.err,TCH.err&&(s.classList.remove("shake"),s.offsetWidth,s.classList.add("shake"))),e){const a=document.getElementById(e);a&&a.focus()}}function tBusy(t){TCH.busy=t;const e=document.getElementById("tcGo");if(!e)return;e.disabled=t,e.classList.toggle("busy",t);const s=e.querySelector(".au-bt");s&&(s.textContent=t?"لحظات...":TCH.mode==="up"?"إنشاء حساب المعلم":"دخول المعلم")}async function tcGo(){if(TCH.busy)return;const t=TCH.mode==="up",e=TCH.name.trim().replace(/\s+/g," "),s=normPhone(TCH.phone),a=tAuthPhone(s);if(t&&e.length<2)return tErr("اكتب اسم المعلم (حرفان على الأقل).","tcName");if(!a)return tErr("اكتب رقم هاتف صحيحًا.","tcPhone");if(navigator.onLine===!1)return tErr("لا يوجد اتصال بالإنترنت.");tErr(""),tBusy(!0);const n=tSess();try{const i=tAuthEmail(a),l={email:i,password:tAuthPassword(i)};t&&(l.data={name:e,role:"teacher"});const c=await sbRaw(t?"/auth/v1/signup":"/auth/v1/token?grant_type=password",{method:"POST",body:l});if(!c.ok)throw await tAuthErr(c);const r=await c.json();if(!r.access_token)throw new Error("tc:Supabase لم يُرجع جلسة دخول. تأكد من تفعيل Email signups وإيقاف Confirm email.");if(!r.user||!r.user.id)throw new Error("تعذّر إنشاء جلسة المعلم في Supabase.");tSet({access_token:r.access_token,refresh_token:r.refresh_token,expires_at:Date.now()+(r.expires_in||3600)*1e3,uid:r.user&&r.user.id});let o=null;if(t)o=await tCreateProfile(e,"");else{o=await tLoadMe();const d=r.user.user_metadata||{};if(d.role==="teacher"&&(!o||o.role==="student"&&!o.class_code)&&(o=await tCreateProfile(d.name||"معلم","")),!o||o.role!=="teacher")throw tSet(null),new Error("tc:هذا الرقم غير مرتبط بحساب معلم. اختر «إنشاء حساب».")}TCH.me=o,TCH.list=null,TQ.list=null,tEnsureLocal(s),Object.assign(TCH,{err:"",name:"",phone:""});try{localStorage.setItem(TM_KEY,"1")}catch{}TCH.busy=!1,render(),toast(t?"تم إنشاء حساب المعلم":"تم تسجيل الدخول"),tLoadStudents()}catch(i){tSess()&&TCH.me||tSet(n),tBusy(!1),tErr(tMsg(i&&i.message))}finally{TCH.busy=!1}}function tOpen(){TCH.on=!0;try{localStorage.setItem(TM_KEY,"1")}catch{}tSess()&&!TCH.me?(render(),tBoot()):render()}function tBack(){TCH.on=!1;try{localStorage.setItem(TM_KEY,"0")}catch{}render()}async function tOut(){if(await kxConfirm("تسجيل الخروج من حساب المعلم؟",{ok:"خروج",cancel:"رجوع",danger:1})){try{window.__kxClFlush&&await Promise.race([window.__kxClFlush(),new Promise(r=>setTimeout(r,3500))])}catch{}tSet(null),Object.assign(TCH,{on:!1,mode:"in",name:"",phone:"",me:null,list:null,ph:{},err:"",tab:"class"}),TQ.list=null,TQ.view="list",TQ.edit=null;try{localStorage.setItem(TM_KEY,"0")}catch{}render(),toast("تم تسجيل الخروج")}}const tWaNum=t=>(t=String(t||"").replace(/\D/g,""),/^01\d{9}$/.test(t)?"2"+t:t);function tShareText(){return`انضم إلى فصلي في تطبيق Kalimaty 📚
 كود الفصل: `+TCH.me.class_code+`
 اكتب الكود عند إنشاء حساب الطالب، أو من «حسابي» بعد التسجيل.`}function vTeacherAuth(){return`<div class="lamp-root ${LAMP.on?"on":""}" id="lampRoot"><div class="lamp-stage">${LAMP.svg}<canvas id="lpDust" class="lp-dust"></canvas></div><div class="lamp-form">${vTeacherAuth0()}</div></div>`}function vTeacherAuth0(){const t=TCH.mode==="up",e=(s,a,n,i,l)=>`<div class="field"><label for="${s}">${a}</label><div class="au-in">${n}${i}${l||""}</div></div>`;return`<div class="screen reg au">
    <div class="ob-top"><div class="logo">Kal<b>i</b>m<i>a</i>ty</div><button class="link" data-act="tc_back">رجوع</button></div>
@@ -2266,7 +2266,11 @@ async function auGo(t){if(AUTH.busy)return;const e=AUTH.mode==="up";if(!e&&!(t&&
     <div class="au-err" id="tcErr" role="alert" ${TCH.err?"":"hidden"}>${esc(TCH.err)}</div>
     <button type="button" class="btn au-go" id="tcGo" data-act="tc_go" ${TCH.busy?"disabled":""}><span class="au-bt">${TCH.busy?"لحظات...":t?"إنشاء حساب المعلم":"دخول المعلم"}</span>${ic("arrow","fwd")}</button>
     <p class="au-note">استخدم رقم الهاتف فقط؛ لا تحتاج إلى بريد حقيقي أو رمز SMS.</p></div>
-   <p class="au-sw"><button type="button" class="link" data-act="tc_back">أنا طالب، العودة للتطبيق</button></p></div>`}function tcSeen(t){const e=(CR.pres||{})[t.id],s=t.updated_at?(Date.now()-new Date(t.updated_at))/1e3:null,a=[e,s].filter(n=>n!=null&&n>=0).sort((n,i)=>n-i)[0];return a==null?{on:0,t:"لم يدخل بعد"}:a<120?{on:1,t:"متصل الآن"}:{on:0,t:"آخر ظهور "+arAgo(a)}}function tcLs(t){const e=tcSeen(t);return`<small class="tc-ls ${e.on?"on":""}"><i></i>${e.t}</small>`}async function tcPhoto(t){if(!t)return;const e=new Image,s=URL.createObjectURL(t);e.onerror=()=>{URL.revokeObjectURL(s),toast("تعذّر فتح الصورة")},e.onload=async()=>{let a="";try{const i=Math.min(e.width,e.height),l=document.createElement("canvas");l.width=l.height=256,l.getContext("2d").drawImage(e,(e.width-i)/2,(e.height-i)/2,i,i,0,0,256,256),a=l.toDataURL("image/jpeg",.8)}catch{toast("تعذّر استخدام الصورة")}if(URL.revokeObjectURL(s),!a||!TCH.me)return;const n=TCH.me.avatar;TCH.me.avatar=a,render(!0);try{const i=tSess(),l=await tApi("/rest/v1/profiles?id=eq."+i.uid,{method:"PATCH",headers:{Prefer:"return=minimal"},body:{avatar:a}});if(!l.ok)throw await sbDbErr(l);toast("تم تحديث صورتك — ستظهر لطلابك")}catch{TCH.me.avatar=n,render(!0),toast("تعذّر حفظ الصورة، حاول مرة أخرى")}},e.src=s}setInterval(()=>{TCH.on&&TCH.me&&TCH.tab==="class"&&!document.hidden&&TQ.view==="list"&&crDbPres()},3e4);function vTcClass(){const t=TCH.me;if(!t)return'<div class="screen au"><div class="empty"><b>جارٍ تحميل حساب المعلم...</b></div></div>';const e=TCH.list||[],s=Date.now(),a=e.length?Math.round(e.reduce((l,c)=>l+(c.xp||0),0)/e.length):0,n=e.filter(l=>l.updated_at&&s-new Date(l.updated_at)<7*864e5).length,i=(l,c)=>`<div class="brow tc-row" data-act="tc_st" data-id="${esc(l.id)}" role="button" tabindex="0"><span class="rk en">${c+1}</span>${pvAv(l.id,l.name,44)}<div class="bt"><b>${esc(l.name)}</b><small>${esc(GRADES[(l.grade||1)-1]||"")}${l.streak?" · 🔥 "+l.streak:""}</small>${tcLs(l)}</div><span class="bv en">${l.xp||0} نقطة</span></div>`;return`<div class="screen au tc">
+   <p class="au-sw"><button type="button" class="link" data-act="tc_back">أنا طالب، العودة للتطبيق</button></p>
+   <div class="au-trust">
+    <div><span>${AUI.trophy}</span><b>لوحة المتصدرين</b><small>تنافس مع زملائك</small></div>
+    <div><span>${AUI.cloud}</span><b>تقدمك محفوظ</b><small>على أي جهاز</small></div>
+    <div><span>${AUI.shield}</span><b>هاتفك خاص</b><small>لا يظهر لأحد</small></div></div></div>`}function tcSeen(t){const e=(CR.pres||{})[t.id],s=t.updated_at?(Date.now()-new Date(t.updated_at))/1e3:null,a=[e,s].filter(n=>n!=null&&n>=0).sort((n,i)=>n-i)[0];return a==null?{on:0,t:"لم يدخل بعد"}:a<120?{on:1,t:"متصل الآن"}:{on:0,t:"آخر ظهور "+arAgo(a)}}function tcLs(t){const e=tcSeen(t);return`<small class="tc-ls ${e.on?"on":""}"><i></i>${e.t}</small>`}async function tcPhoto(t){if(!t)return;const e=new Image,s=URL.createObjectURL(t);e.onerror=()=>{URL.revokeObjectURL(s),toast("تعذّر فتح الصورة")},e.onload=async()=>{let a="";try{const i=Math.min(e.width,e.height),l=document.createElement("canvas");l.width=l.height=256,l.getContext("2d").drawImage(e,(e.width-i)/2,(e.height-i)/2,i,i,0,0,256,256),a=l.toDataURL("image/jpeg",.8)}catch{toast("تعذّر استخدام الصورة")}if(URL.revokeObjectURL(s),!a||!TCH.me)return;const n=TCH.me.avatar;TCH.me.avatar=a,render(!0);try{const i=tSess(),l=await tApi("/rest/v1/profiles?id=eq."+i.uid,{method:"PATCH",headers:{Prefer:"return=minimal"},body:{avatar:a}});if(!l.ok)throw await sbDbErr(l);toast("تم تحديث صورتك — ستظهر لطلابك")}catch{TCH.me.avatar=n,render(!0),toast("تعذّر حفظ الصورة، حاول مرة أخرى")}},e.src=s}setInterval(()=>{TCH.on&&TCH.me&&TCH.tab==="class"&&!document.hidden&&TQ.view==="list"&&crDbPres()},3e4);function vTcClass(){const t=TCH.me;if(!t)return'<div class="screen au"><div class="empty"><b>جارٍ تحميل حساب المعلم...</b></div></div>';const e=TCH.list||[],s=Date.now(),a=e.length?Math.round(e.reduce((l,c)=>l+(c.xp||0),0)/e.length):0,n=e.filter(l=>l.updated_at&&s-new Date(l.updated_at)<7*864e5).length,i=(l,c)=>`<div class="brow tc-row" data-act="tc_st" data-id="${esc(l.id)}" role="button" tabindex="0"><span class="rk en">${c+1}</span>${pvAv(l.id,l.name,44)}<div class="bt"><b>${esc(l.name)}</b><small>${esc(GRADES[(l.grade||1)-1]||"")}${l.streak?" · 🔥 "+l.streak:""}</small>${tcLs(l)}</div><span class="bv en">${l.xp||0} نقطة</span></div>`;return`<div class="screen au tc">
    <div class="ob-top"><div class="logo">Kal<b>i</b>m<i>a</i>ty</div></div>
    <div class="card tc-hero">
     <div class="tc-hd"><button type="button" class="tc-avb" data-act="tc_photo" aria-label="تغيير صورتك">${av({name:t.name,photo:t.avatar||""},76)}<i class="tc-cam">${ic("camera")}</i></button><div class="tc-id"><b>${esc(t.name)}</b><div class="au-chips"><span class="au-chip">معلم</span>${t.class_name?`<span class="au-chip cl">${esc(t.class_name)}</span>`:""}</div><small class="tc-hint">صورتك تظهر لطلابك</small></div><button class="pill au-edit tc-out" data-act="kx_tout">خروج</button></div>
@@ -6126,7 +6130,7 @@ function sheetSyncNow(){
 }
 /* ===== مزامنة Supabase: حفظ / سحب / رفع / تلقائي ===== */
 var LS_CL_T='',LS_CL_AUTO='',LS_CL_K='';
-var clSelfPushAt=0,clAutoTimer=null,clPollTimer=null,clBusy=false,clDirty=false,clKnown='';
+var clSelfPushAt=0,clAutoTimer=null,clPollTimer=null,clBusy=false,clDirty=false,clKnown='',clForceEmpty=false,clWarnAt=0;
 function clIsAuto(){try{var v=localStorage.getItem(LS_CL_AUTO);return v===null||v==='1';}catch(e){return true;}}
 function clSetAuto(v){try{localStorage.setItem(LS_CL_AUTO,v?'1':'0');}catch(e){}}
 function clLoggedIn(){try{return typeof tSess==='function'&&!!tSess();}catch(e){return false;}}
@@ -6183,6 +6187,9 @@ async function clPush(silent){
     var me=await clMe();
     if(!me){if(!silent)toast('سجّل دخول المعلم أولاً','error');return false;}
     if(silent&&!students.length&&!groups.length&&!clDirty)return false;
+    if(!students.length&&!groups.length&&!clForceEmpty){
+      try{var cur=await clFetch(me);if(cur&&((cur.students||[]).length||(cur.groups||[]).length)){clApplyRemote(cur);if(!silent)toast('☁️ السحابة تحتوي بيانات — تمت استعادتها بدل رفع قائمة فارغة');return false;}}catch(e){}
+    }
     clBusy=true;
     if(!silent)clStatus('⏳ جارٍ الرفع للسحابة…');
     students.forEach(function(r){if(!r.id)r.id=uid('ST');});
@@ -6190,12 +6197,13 @@ async function clPush(silent){
     var now=new Date().toISOString();
     var r=await tApi('/rest/v1/class_settings?on_conflict=class_code',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{class_code:me.class_code,teacher_id:tSess().uid,students:students,groups:groups,updated_at:now}});
     if(!r.ok)throw await sbDbErr(r);
-    clSelfPushAt=Date.now();clSetKnown(now);clStamp();clDirty=false;
+    clSelfPushAt=Date.now();clSetKnown(now);clStamp();clDirty=false;clForceEmpty=false;
     refreshCloudUI();updateSyncUI();
     if(!silent){clStatus('☁️ تم الرفع — '+students.length+' طالب / '+groups.length+' مجموعة','ok');toast('☁️ تم الرفع للسحابة');}
     return true;
   }catch(e){
     if(!silent){clStatus('❌ فشل الرفع — '+esc(clErrMsg(e)),'err');toast('فشل الرفع','error');}
+    else if(Date.now()-clWarnAt>60000){clWarnAt=Date.now();try{toast('⚠️ تعذّر الحفظ في السحابة: '+clErrMsg(e)+' — سنعيد المحاولة تلقائياً','error');}catch(x){}}
     return false;
   }finally{clBusy=false;}
 }
@@ -6231,20 +6239,34 @@ async function clSyncNow(){
     toast('🔄 تمت المزامنة — '+students.length+' طالب / '+groups.length+' مجموعة');
   }catch(e){toast('فشلت المزامنة — '+clErrMsg(e),'error');}
 }
+function clMergeRemote(row){
+  var rs=Array.isArray(row.students)?row.students:[],rg=Array.isArray(row.groups)?row.groups:[],sid={},gid={};
+  rs.forEach(function(x){if(x&&x.id)sid[x.id]=1;});rg.forEach(function(x){if(x&&x.id)gid[x.id]=1;});
+  var addS=students.filter(function(x){return !(x&&x.id&&sid[x.id]);}),addG=groups.filter(function(x){return !(x&&x.id&&gid[x.id]);});
+  students=rs.concat(addS);groups=rg.concat(addG);
+  saveLocalSilent();try{applyFilters();renderGroups();renderHome();}catch(e){}
+  clSetKnown(row.updated_at||'');clDirty=false;refreshCloudUI();updateSyncUI();
+  if(addS.length||addG.length)clPush(true);
+  toast('☁️ تم ربط بيانات هذا الجهاز بحسابك');
+}
 async function clPoll(){
-  if(document.hidden||!clIsAuto()||clBusy||clDirty||!clLoggedIn())return;
+  if(document.hidden||!clIsAuto()||clBusy||!clLoggedIn())return;
   if(Date.now()-clSelfPushAt<3000)return;
+  if(clDirty){clPush(true);return;}
   try{
     var me=await clMe();if(!me)return;
     var row=await clFetch(me);
-    if(!row||!row.updated_at||row.updated_at===clKnown)return;
-    var rS=Array.isArray(row.students)?row.students.length:0,rG=Array.isArray(row.groups)?row.groups.length:0;
-    if(!rS&&!rG){if(students.length||groups.length)clScheduleAutoPush();return;}
-    if(!clKnown&&(students.length||groups.length))return;
-    if(JSON.stringify(row.students)===JSON.stringify(students)&&JSON.stringify(row.groups)===JSON.stringify(groups)){clSetKnown(row.updated_at);return;}
-    clApplyRemote(row);toast('🔄 وصل تحديث من السحابة');
+    var localEmpty=!students.length&&!groups.length;
+    var rS=row&&Array.isArray(row.students)?row.students.length:0,rG=row&&Array.isArray(row.groups)?row.groups.length:0;
+    if(!row||!row.updated_at||(!rS&&!rG)){if(!localEmpty)clScheduleAutoPush();return;}
+    if(row.updated_at===clKnown&&!localEmpty)return;
+    if(!clKnown&&!localEmpty){clMergeRemote(row);return;}
+    if(!localEmpty&&JSON.stringify(row.students)===JSON.stringify(students)&&JSON.stringify(row.groups)===JSON.stringify(groups)){clSetKnown(row.updated_at);return;}
+    clApplyRemote(row);toast(localEmpty?'☁️ تم تحميل بياناتك من حسابك':'🔄 وصل تحديث من السحابة');
   }catch(e){}
 }
+window.__kxClFlush=function(){try{if(clLoggedIn()&&clDirty&&!clBusy)return clPush(true);}catch(e){}return Promise.resolve();};
+if(!window.__kxClHook){window.__kxClHook=1;try{document.addEventListener('visibilitychange',function(){if(document.hidden)window.__kxClFlush();});window.addEventListener('pagehide',function(){window.__kxClFlush();});}catch(e){}}
 function clStop(){clearTimeout(clAutoTimer);clAutoTimer=null;if(clPollTimer){clearInterval(clPollTimer);clPollTimer=null;}}
 function clStart(){
   clStop();clLoadKnown();
@@ -6306,7 +6328,7 @@ function getTeacher(){return {};}function saveTeacherLocal(){}function cleanUser
   var ej=$('expJsonBtn');if(ej)ej.onclick=exportJSON;
   var ec=$('expCsvBtn');if(ec)ec.onclick=exportCSV;
   var im=$('impFileBtn');if(im)im.onchange=function(){importJSON(im.files&&im.files[0]);im.value='';};
-  var cc=$('clearCacheBtn');if(cc)cc.onclick=function(){confirmPro({title:'مسح بيانات الطلاب',message:'مسح كل الطلاب والمجموعات من هذا الجهاز؟ لا يمكن التراجع — صدّر نسخة أولاً.',confirmText:'مسح الكل',danger:true}).then(function(ok){if(!ok)return;students=[];groups=[];selected.clear();persistAndRender();try{updateBulk();}catch(e){}$('settingsModal').classList.add('hidden');toast('✅ تم مسح بيانات الطلاب');});};
+  var cc=$('clearCacheBtn');if(cc)cc.onclick=function(){confirmPro({title:'مسح بيانات الطلاب',message:'مسح كل الطلاب والمجموعات من هذا الجهاز؟ لا يمكن التراجع — صدّر نسخة أولاً.',confirmText:'مسح الكل',danger:true}).then(function(ok){if(!ok)return;students=[];groups=[];selected.clear();clForceEmpty=true;persistAndRender();try{updateBulk();}catch(e){}$('settingsModal').classList.add('hidden');toast('✅ تم مسح بيانات الطلاب');});};
   updateSyncUI();
 })();
 
@@ -6324,7 +6346,9 @@ function smBoot(){
   try{clStop();}catch(e){}
   smKeyOwner=o;smSetKeys(o);
   WA_T={late:WA_T_DEFAULT.late,remind:WA_T_DEFAULT.remind,absent:WA_T_DEFAULT.absent,quick:WA_T_DEFAULT.quick,receipt:WA_T_DEFAULT.receipt};
+  clDirty=false;clForceEmpty=false;
   loadWaTemplates();loadLocal();selected.clear();gradeFilter='';smTab='tabHome';smSearch='';smGSearch='';
+  if(o!=='local'&&!students.length&&!groups.length){try{var _ls=JSON.parse(localStorage.getItem('kx-sm-students-local')||'[]'),_lg=JSON.parse(localStorage.getItem('kx-sm-groups-local')||'[]');if(Array.isArray(_ls)&&_ls.length){students=_ls;groups=Array.isArray(_lg)?_lg:[];saveLocalSilent();localStorage.removeItem('kx-sm-students-local');localStorage.removeItem('kx-sm-groups-local');}}catch(e){}}
   fillGrades();fillColors();fillStudentGroups();
   try{clStart();}catch(e){}
 }
@@ -6808,7 +6832,7 @@ html body #view>.screen{padding-inline:17px}
  .sm .s-toolbar .s-search{flex:1}
  .sm .s-btns{display:flex}
  .sm .s-add,.sm .s-sel{padding:0 22px}
- .sm .sd-tabs{max-width:560px}
+ .sm .sd-tabs{max-width:none;width:100%}
 }
 @media (min-width:1024px){.sm-screen .sd-ht h2{font-size:30px}.sm .sd-hero{padding:26px 28px}}
 
@@ -9905,9 +9929,9 @@ html:not(.tch) body #app:not(:has(.lamp-root.on)):not(:has(#view .au-hero)){bord
 <style id="sm-layout-fix">
 /* 1) صفحة إدارة الطلاب: عرض كامل على سطح المكتب بدل العمود الضيق */
 @media (min-width:1024px){
-#view>.screen.tc.sm-screen{display:block!important;column-count:auto!important;padding-inline:clamp(24px,4vw,80px)!important}
+#view>.screen.tc.sm-screen{display:block!important;column-count:auto!important;padding-inline:clamp(16px,2vw,36px)!important}
 #view>.screen.tc.sm-screen>*{grid-column:auto!important;margin:0 0 20px!important;break-inside:auto}
-#view>.screen.tc.sm-screen>#sm_page{width:100%!important;max-width:1400px;margin-inline:auto!important}
+#view>.screen.tc.sm-screen>#sm_page{width:100%!important;max-width:none!important;margin-inline:0!important}
 }
 /* 2) نوافذ التأكيد (confirmPro) تُضاف إلى body بالفئة sm overlay، فلم ينطبق عليها .sm .overlay */
 .sm.overlay{position:fixed;inset:0;background:rgba(2,6,16,.72);z-index:100100;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)}
@@ -10456,7 +10480,8 @@ try{var _lc=lsnCard;lsnCard=function(){return window.__ppLsn(_lc.apply(this,argu
     if (document.getElementById('boom-ov')) return;
     try { if (typeof SND !== 'undefined' && SND && SND.q) SND.q(3, 1); } catch (e) {}
     var inj = '<script>window.__PET=' + JSON.stringify(petIdentity()).replace(/</g, '\\u003c') + ';</scr' + 'ipt>'
-      + '<script>window.__kxs=' + kxScale() + ';(function(){try{var P=window.parent;Object.defineProperty(window,"devicePixelRatio",{configurable:true,get:function(){return(P.devicePixelRatio||1)*(window.__kxs||1)}})}catch(e){}})();</scr' + 'ipt>';
+      + '<script>window.__kxs=' + kxScale() + ';(function(){try{var P=window.parent;Object.defineProperty(window,"devicePixelRatio",{configurable:true,get:function(){return(P.devicePixelRatio||1)*(window.__kxs||1)}})}catch(e){}})();</scr' + 'ipt>'
+      + '<style id="kx-noscrollbar">*{scrollbar-width:none!important;-ms-overflow-style:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}</style>';
     var html = BOOM_HTML.indexOf('</head>') >= 0 ? BOOM_HTML.replace('</head>', inj + '</head>') : inj + BOOM_HTML;
     var ov = document.createElement('div');
     ov.id = 'boom-ov';
@@ -11461,13 +11486,13 @@ function grade(e){if(e.acc)return GRADES[(e.raw.grade||1)-1]||"";var g=gIdx(e.gr
 function hint(m){
   var h=document.querySelector(".au-roster-hint");
   if(!m){if(h)h.remove();return}
-  if(!h){var err=document.getElementById("auErr");if(!err)return;err.insertAdjacentHTML("beforebegin",'<div class="au-roster-hint" style="font-size:12.5px;font-weight:800;color:var(--muted);padding:2px 4px 8px;line-height:1.8"></div>');h=document.querySelector(".au-roster-hint")}
+  if(!h){var err=document.getElementById("kxPc")||document.getElementById("auErr");if(!err)return;err.insertAdjacentHTML("beforebegin",'<div class="au-roster-hint" style="font-size:12.5px;font-weight:800;color:var(--muted);padding:2px 4px 8px;line-height:1.8"></div>');h=document.querySelector(".au-roster-hint")}
   h.textContent=m;
 }
 function paint(){
   var old=document.querySelector(".au-roster");if(old)old.remove();
   if(AUTH.mode!=="up"||!AUTH.roster||!AUTH.roster.length)return;
-  var err=document.getElementById("auErr");if(!err)return;
+  var err=document.getElementById("kxPc")||document.getElementById("auErr");if(!err)return;
   err.insertAdjacentHTML("beforebegin",html());
 }
 async function lookup(){
@@ -11494,7 +11519,7 @@ async function lookup(){
 var _v0=vAuth0;
 vAuth0=function(){
   var h=_v0.apply(this,arguments);
-  try{if(AUTH.mode==="up"&&AUTH.roster&&AUTH.roster.length){var k='<div class="au-err" id="auErr"';h=h.replace(k,html()+k)}}catch(e){}
+  try{if(AUTH.mode==="up"&&AUTH.roster&&AUTH.roster.length){var k='<div class="kx-pc" id="kxPc"';if(h.indexOf(k)<0)k='<div class="au-err" id="auErr"';h=h.replace(k,html()+k)}}catch(e){}
   return h;
 };
 document.addEventListener("input",function(e){
@@ -11520,6 +11545,271 @@ document.addEventListener("click",function(e){
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('[data-act="au_mode"]')){AUTH.roster=null;AUTH.rosterPh=""}},true);
 setTimeout(function(){if(AUTH.mode==="up"&&AUTH.phone)lookup()},800);
 })();
+</script>
+<script id="kx-teacher-same-as-student">
+(function(){
+"use strict";
+var T=0,SEQ=0;
+TCH.photo=TCH.photo||"";TCH.found=null;TCH.foundPh="";TCH.cin="";TCH._pc="";TCH._pcPh="";TCH._pcOk=0;
+
+function dg(v){return kxPcDigits(v)}
+function lbl(){return TCH.mode==="up"?"إنشاء حساب المعلم":"عرض حساباتي"}
+
+/* ---------- خطوة تأكيد الرقم (نفس الطالب) ---------- */
+function pcRow(){
+  var sent=TCH._pc&&TCH._pcPh===dg(TCH.phone);
+  return '<div class="kx-pc" id="tcPc"><div class="kx-pc-h"><b>خطوة تأكيد الرقم</b><small>للتأكد من عدم وجود خطأ في كتابة الرقم</small></div>'
+   +'<button type="button" class="btn ghost kx-pc-b" data-act="tcx_pc">'+(sent?"إعادة إرسال الرمز إلى واتساب":"أرسل الرمز إلى واتساب")+'</button>'
+   +'<input class="inp en kx-pc-i" id="tcCode" type="tel" inputmode="numeric" dir="ltr" maxlength="4" autocomplete="one-time-code" placeholder="اكتب الرمز المكوّن من 4 أرقام" value="'+esc(TCH.cin||"")+'">'
+   +'<button type="button" class="btn kx-pc-c'+(TCH._pcOk?" kx-done":"")+'" id="tcPcGo" data-act="tcx_pc_ok"'+(TCH._pcOk?" disabled aria-disabled='true'":"")+'>'+(TCH._pcOk?"تم تأكيد الرمز ✓":"تأكيد")+'</button>'
+   +'<small class="kx-pc-ok" id="tcPcOk" hidden></small>'
+   +'<small class="kx-pc-n" id="tcPcN">'+(sent?"افتح رسالة واتساب التي أرسلتها لنفسك وانسخ الرمز هنا.":"اكتب رقمك أولًا، ثم اضغط الزر ليفتح واتساب برسالة تحتوي الرمز.")+' هذه خطوة تأكيد ضد أخطاء الكتابة فقط، وليست إثباتًا لملكية الرقم.</small></div>';
+}
+function pcOpen(){
+  var ph=dg(TCH.phone),a=normPhone(TCH.phone);
+  if(!a)return tErr("اكتب رقم هاتف صحيحًا أولًا، مثل 01012345678.","tcPhone");
+  if(!TCH._pc||TCH._pcPh!==ph){TCH._pc=String(1000+Math.floor(Math.random()*9000));TCH._pcPh=ph;TCH.cin="";TCH._pcOk=0}
+  tErr("");
+  var u="https://wa.me/"+kxPcWa(a)+"?text="+encodeURIComponent("رمز تأكيد Kalimaty: "+TCH._pc);
+  try{var l=document.createElement("a");l.href=u;l.target="_blank";l.rel="noopener";document.body.appendChild(l);l.click();l.remove()}catch(e){location.href=u}
+  var n=document.getElementById("tcPcN");n&&(n.textContent="تم فتح واتساب. أرسل الرسالة لنفسك ثم اكتب الرمز هنا. هذه خطوة تأكيد ضد أخطاء الكتابة فقط، وليست إثباتًا لملكية الرقم.");
+  var b=document.querySelector("#tcPc .kx-pc-b");b&&(b.textContent="إعادة إرسال الرمز إلى واتساب");
+  var i=document.getElementById("tcCode");i&&i.focus();
+}
+function pcCheck(){
+  if(!TCH._pc||TCH._pcPh!==dg(TCH.phone))return "اضغط زر واتساب أولًا للحصول على رمز تأكيد الرقم.";
+  var v=dg(TCH.cin);
+  if(!v)return "اكتب الرمز الذي وصلك على واتساب.";
+  if(v!==TCH._pc)return "الرمز غير مطابق. راجع رسالة واتساب، أو تأكد من كتابة الرقم صحيحًا.";
+  return "";
+}
+function pcOk(){
+  var ok=document.getElementById("tcPcOk"),inp=document.getElementById("tcCode");
+  var show=function(m,bad){if(!ok)return;ok.hidden=!m;ok.textContent=m||"";ok.classList.toggle("bad",!!bad)};
+  if(!TCH._pc||TCH._pcPh!==dg(TCH.phone)){show("اضغط زر واتساب الأول للحصول على رمز التأكيد.",1);return}
+  var v=dg(TCH.cin);
+  if(!v){show("اكتب الرمز المكوّن من 4 أرقام الأول.",1);inp&&inp.focus();return}
+  if(v.length<4){show("الرمز 4 أرقام. اكتبهم كلهم.",1);inp&&inp.focus();return}
+  if(v!==TCH._pc){show("الرمز غير مطابق. راجع رسالة واتساب أو تأكد من كتابة الرقم.",1);inp&&inp.focus();return}
+  TCH._pcOk=1;
+  if(ok){ok.hidden=true;ok.textContent="";ok.classList.remove("bad")}
+  var go=document.getElementById("tcPcGo");
+  if(go){go.disabled=true;go.setAttribute("aria-disabled","true");go.classList.add("kx-off");
+    setTimeout(function(){if(!TCH._pcOk||!go.isConnected)return;go.textContent="تم تأكيد الرمز ✓";go.classList.remove("kx-off");go.classList.add("kx-done")},190)}
+  var g=document.getElementById("tcGo");g&&g.scrollIntoView({block:"center",behavior:"smooth"});
+}
+
+/* ---------- الصورة (إلزامية مثل الطالب) ---------- */
+function pickPhoto(){
+  var i=document.createElement("input");i.type="file";i.accept="image/*";
+  i.onchange=function(){var f=i.files&&i.files[0];if(f)cropPhoto(f)};
+  i.click();
+}
+function cropPhoto(file){
+  var im=new Image(),u=URL.createObjectURL(file);
+  im.onload=function(){
+    try{var s=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=192;
+      c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,192,192);
+      TCH.photo=c.toDataURL("image/jpeg",.82)}catch(e){toast("تعذّر استخدام الصورة")}
+    URL.revokeObjectURL(u);render(!0);
+  };
+  im.onerror=function(){URL.revokeObjectURL(u);toast("تعذّر فتح الصورة")};
+  im.src=u;
+}
+
+/* ---------- البحث عن حساب معلم موجود بهذا الرقم ---------- */
+async function probe(s){
+  var ap=tAuthPhone(s);if(!ap)return null;
+  var email=tAuthEmail(ap);
+  var c=await sbRaw("/auth/v1/token?grant_type=password",{method:"POST",body:{email:email,password:tAuthPassword(email)}});
+  if(!c.ok){if(c.status===400||c.status===401||c.status===422)return null;throw await tAuthErr(c)}
+  var r=await c.json();if(!r.access_token||!r.user||!r.user.id)return null;
+  var p=null;
+  try{var q=await sbRaw("/rest/v1/profiles?select=name,role,avatar&id=eq."+r.user.id,{token:r.access_token});if(q.ok)p=(await q.json())[0]||null}catch(e){}
+  var meta=r.user.user_metadata||{};
+  if(!(p&&p.role==="teacher")&&meta.role!=="teacher")return null;
+  return {name:(p&&p.name)||meta.name||"معلم",avatar:(p&&p.avatar)||"",s:s,r:r};
+}
+function row(f,i,create){
+  return '<button type="button" class="au-acc-row" data-act="tcx_pick" data-i="'+i+'">'+av({name:f.name,photo:f.avatar||""},46)
+   +'<span><b>'+esc(f.name||"معلم")+'</b><small>حساب معلم'+(create?" • حساب موجود — دخول":"")+'</small></span>'+ic("arrow","fwd")+'</button>';
+}
+function rosterHtml(){
+  var r=TCH.found||[];
+  return '<div class="au-found au-roster tc-roster"><b>معلمون مسجّلون بهذا الرقم ('+r.length+')</b><small style="display:block;color:var(--muted);font-weight:700;margin:2px 0 6px">حساب موجود: اضغط للدخول مباشرة</small>'
+   +r.map(function(f,i){return row(f,i,true)}).join("")+'</div>';
+}
+function foundList(){
+  var r=TCH.found||[];
+  return '<div class="au-found tc-roster"><b>اختر حسابك ('+r.length+')</b>'+r.map(function(f,i){return row(f,i,false)}).join("")+'</div>';
+}
+function anchor(){return document.getElementById("tcPc")||document.getElementById("tcErr")}
+function hint(m){
+  var h=document.querySelector(".tc-roster-hint");
+  if(!m){if(h)h.remove();return}
+  if(!h){var a=anchor();if(!a)return;
+    a.insertAdjacentHTML("beforebegin",'<div class="tc-roster-hint" style="font-size:12.5px;font-weight:800;color:var(--muted);padding:2px 4px 8px;line-height:1.8"></div>');
+    h=document.querySelector(".tc-roster-hint")}
+  h.textContent=m;
+}
+function paint(){
+  var old=document.querySelector(".tc-roster");if(old)old.remove();
+  if(TCH.mode!=="up"||!TCH.found||!TCH.found.length)return;
+  var a=anchor();if(a)a.insertAdjacentHTML("beforebegin",rosterHtml());
+}
+async function lookup(){
+  var ph=sbPhone(TCH.phone||"");
+  if(TCH.mode!=="up"||ph.length<10||ph===TCH.foundPh)return;
+  TCH.foundPh=ph;var my=++SEQ;
+  try{
+    var f=await probe(normPhone(TCH.phone));
+    if(my!==SEQ)return;
+    TCH.found=f?[f]:[];
+    hint(TCH.found.length?"":"لا يوجد معلم مسجّل بهذا الرقم في الموقع بعد");
+    paint();
+  }catch(e){TCH.foundPh="";hint("تعذّر الاتصال بالإنترنت للبحث عن الحسابات")}
+}
+
+/* ---------- الواجهة (نفس واجهة الطالب) ---------- */
+vTeacherAuth0=function(){
+  var t=TCH.mode==="up";
+  if(TCH._lm!==TCH.mode){TCH._lm=TCH.mode;TCH.found=null;TCH.foundPh=""}
+  var has=TCH.found&&TCH.found.length;
+  var f=function(id,label,icon,input){return '<div class="field"><label for="'+id+'">'+label+'</label><div class="au-in">'+icon+input+'</div></div>'};
+  return '<div class="screen reg au">'
+   +'<div class="ob-top"><div class="logo">Kal<b>i</b>m<i>a</i>ty</div><button class="link" data-act="tc_back">رجوع</button></div>'
+   +'<div class="au-hero"><h1>'+(t?"ابدأ رحلتك مع Kalimaty":"أهلًا بعودتك")+'</h1><p>'+(t?"أنشئ حساب المعلم لتدير فصلك وتتابع تقدّم طلابك.":"اكتب رقم هاتفك لتظهر حساباتك، ثم اختر حسابك وأكمل من حيث توقفت.")+'</p></div>'
+   +'<div class="au-tabs" role="tablist" aria-label="نوع العملية">'
+   +'<button type="button" role="tab" aria-selected="'+t+'" class="'+(t?"on":"")+'" data-act="tc_mode" data-m="up">إنشاء حساب</button>'
+   +'<button type="button" role="tab" aria-selected="'+!t+'" class="'+(t?"":"on")+'" data-act="tc_mode" data-m="in">تسجيل الدخول</button></div>'
+   +'<div class="au-card">'
+   +(t?'<button type="button" class="au-photo '+(TCH.photo?"has":"")+'" id="tcPhoto" data-act="tcx_photo" aria-label="اختيار صورة شخصية"><span class="au-pa">'+(TCH.photo?'<img src="'+TCH.photo+'" alt="">':AUI.user)+'</span><span class="au-pt"><b>'+(TCH.photo?"تغيير الصورة":"أضف صورة المعلم (مطلوبة)")+'</b><small>'+(TCH.photo?"تظهر لطلابك بجانب اسمك":"الصورة إلزامية لإكمال التسجيل")+'</small></span></button>':"")
+   +(t?f("tcName","اسم المعلم",AUI.user,'<input class="inp" id="tcName" maxlength="30" autocomplete="name" placeholder="الاسم الثلاثي أو الأول" value="'+esc(TCH.name)+'">'):"")
+   +f("tcPhone",t?"رقم هاتف المعلم":"رقم الهاتف",AUI.phone,'<input class="inp en" id="tcPhone" type="tel" inputmode="tel" dir="ltr" maxlength="16" autocomplete="tel" placeholder="01012345678" value="'+esc(TCH.phone)+'">')
+   +(t?(has?rosterHtml():"")+pcRow():(has?foundList():""))
+   +'<div class="au-err" id="tcErr" role="alert" '+(TCH.err?"":"hidden")+'>'+esc(TCH.err)+'</div>'
+   +'<button type="button" class="btn au-go" id="tcGo" data-act="tc_go" '+(TCH.busy?"disabled":"")+'><span class="au-bt">'+(TCH.busy?"لحظات...":lbl())+'</span>'+ic("arrow","fwd")+'</button>'
+   +'<p class="au-note">'+(t?"سجّل بالاسم ورقم الهاتف فقط، بدون رمز سري.":"اكتب رقم الهاتف المسجّل لتظهر الحسابات المرتبطة به، ثم اختر حسابك.")+'</p></div>'
+   +'<p class="au-sw">'+(t?"لديك حساب بالفعل؟":"ليس لديك حساب؟")+' <button type="button" class="link" data-act="tc_mode" data-m="'+(t?"in":"up")+'">'+(t?"سجّل الدخول":"أنشئ حسابًا")+'</button></p>'
+   +'<p class="au-sw"><button type="button" class="link" data-act="tc_back">أنا طالب، العودة للتطبيق</button></p>'
+   +'<div class="au-trust">'
+   +'<div><span>'+AUI.trophy+'</span><b>لوحة المتصدرين</b><small>تنافس مع زملائك</small></div>'
+   +'<div><span>'+AUI.cloud+'</span><b>تقدمك محفوظ</b><small>على أي جهاز</small></div>'
+   +'<div><span>'+AUI.shield+'</span><b>هاتفك خاص</b><small>لا يظهر لأحد</small></div></div></div>';
+};
+
+tBusy=function(b){
+  TCH.busy=b;var e=document.getElementById("tcGo");if(!e)return;
+  e.disabled=b;e.classList.toggle("busy",b);
+  var s=e.querySelector(".au-bt");
+  s&&(s.textContent=b?(TCH.mode==="up"?"جارٍ إنشاء الحساب...":"جارٍ التحميل..."):lbl());
+};
+
+/* ---------- الدخول / الإنشاء ---------- */
+function finish(o,s,msg){
+  TCH.me=o;TCH.list=null;TQ.list=null;tEnsureLocal(s);
+  Object.assign(TCH,{err:"",name:"",phone:"",photo:"",found:null,foundPh:"",cin:"",_pc:"",_pcPh:"",_pcOk:0});
+  try{localStorage.setItem(TM_KEY,"1")}catch(e){}
+  TCH.busy=false;render();toast(msg);tLoadStudents();
+}
+async function enter(f){
+  if(TCH.busy)return;
+  TCH.busy=true;tErr("");
+  var n=tSess(),r=f.r;
+  try{
+    tSet({access_token:r.access_token,refresh_token:r.refresh_token,expires_at:Date.now()+(r.expires_in||3600)*1e3,uid:r.user.id});
+    var o=await tLoadMe(),meta=r.user.user_metadata||{};
+    if(meta.role==="teacher"&&(!o||o.role==="student"&&!o.class_code))o=await tCreateProfile(meta.name||"معلم","");
+    if(!o||o.role!=="teacher"){tSet(null);throw new Error("tc:هذا الرقم غير مرتبط بحساب معلم. اختر «إنشاء حساب».")}
+    finish(o,f.s,"تم تسجيل الدخول");
+  }catch(e){
+    tSess()&&TCH.me||tSet(n);
+    TCH.busy=false;tErr(tMsg(e&&e.message));
+  }
+}
+async function search(){
+  var s=normPhone(TCH.phone);
+  if(!tAuthPhone(s))return tErr("اكتب رقم هاتف صحيحًا، مثل 01012345678.","tcPhone");
+  if(navigator.onLine===false)return tErr("لا يوجد اتصال بالإنترنت.");
+  tErr("");tBusy(true);TCH.found=null;
+  try{
+    var f=await probe(s);
+    TCH.found=f?[f]:[];TCH.foundPh=sbPhone(TCH.phone);
+    TCH.busy=false;render(!0);
+    TCH.found.length||tErr("لا توجد حسابات معلم مرتبطة بهذا الرقم. تأكد من الرقم أو أنشئ حساب معلم جديدًا.");
+  }catch(e){tBusy(false);tErr(tMsg(e&&e.message))}
+  finally{TCH.busy=false}
+}
+async function create(){
+  var e=TCH.name.trim().replace(/\s+/g," "),s=normPhone(TCH.phone),a=tAuthPhone(s);
+  if(!TCH.photo){
+    var ph=document.getElementById("tcPhoto");
+    ph&&(ph.classList.add("need"),ph.scrollIntoView({block:"center",behavior:"smooth"}));
+    return tErr("أضف صورتك الشخصية لإكمال التسجيل.");
+  }
+  if(e.length<2)return tErr("اكتب اسم المعلم (حرفان على الأقل).","tcName");
+  if(!a)return tErr("اكتب رقم هاتف صحيحًا، مثل 01012345678.","tcPhone");
+  var kc=pcCheck();if(kc)return tErr(kc,"tcCode");
+  if(navigator.onLine===false)return tErr("لا يوجد اتصال بالإنترنت.");
+  tErr("");tBusy(true);
+  var n=tSess(),photo=TCH.photo;
+  try{
+    var i=tAuthEmail(a);
+    var c=await sbRaw("/auth/v1/signup",{method:"POST",body:{email:i,password:tAuthPassword(i),data:{name:e,role:"teacher"}}});
+    if(!c.ok)throw await tAuthErr(c);
+    var r=await c.json();
+    if(!r.access_token)throw new Error("tc:Supabase لم يُرجع جلسة دخول. تأكد من تفعيل Email signups وإيقاف Confirm email.");
+    if(!r.user||!r.user.id)throw new Error("تعذّر إنشاء جلسة المعلم في Supabase.");
+    tSet({access_token:r.access_token,refresh_token:r.refresh_token,expires_at:Date.now()+(r.expires_in||3600)*1e3,uid:r.user.id});
+    var o=await tCreateProfile(e,""),saved=false;
+    try{
+      var pr=await tApi("/rest/v1/profiles?id=eq."+r.user.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:{avatar:photo}});
+      saved=!!pr.ok;
+    }catch(x){}
+    o=Object.assign({},o||{},{avatar:photo});
+    finish(o,s,"تم إنشاء حساب المعلم"+(saved?"":" — تعذّر حفظ الصورة، أضفها من صفحتك"));
+  }catch(x){
+    tSess()&&TCH.me||tSet(n);
+    tBusy(false);tErr(tMsg(x&&x.message));
+  }finally{TCH.busy=false}
+}
+tcGo=async function(){
+  if(TCH.busy)return;
+  if(TCH.mode==="up")return create();
+  return search();
+};
+
+/* ---------- الأحداث ---------- */
+document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest('[data-act^="tcx_"]');if(!b)return;
+  e.stopPropagation();e.preventDefault();
+  var a=b.dataset.act;
+  if(a==="tcx_photo")pickPhoto();
+  else if(a==="tcx_pc")pcOpen();
+  else if(a==="tcx_pc_ok")pcOk();
+  else if(a==="tcx_pick"){var f=(TCH.found||[])[+b.dataset.i];f&&enter(f)}
+},true);
+document.addEventListener("input",function(e){
+  var t=e.target,id=t&&t.id;if(!id)return;
+  if(id==="tcCode"){
+    TCH.cin=t.value;TCH._pcOk=0;
+    var ko=document.getElementById("tcPcOk");if(ko){ko.hidden=true;ko.textContent=""}
+    var g=document.getElementById("tcPcGo");
+    if(g){g.disabled=false;g.removeAttribute("aria-disabled");g.classList.remove("kx-done","kx-off");g.textContent="تأكيد"}
+    return;
+  }
+  if(id==="tcPhone"){
+    clearTimeout(T);
+    var ph=sbPhone(t.value||"");
+    if(ph!==TCH.foundPh){TCH.found=null;TCH.foundPh="";var o=document.querySelector(".tc-roster");if(o)o.remove();hint("")}
+    T=setTimeout(lookup,450);
+  }
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&e.target&&e.target.id==="tcCode"){e.preventDefault();pcOk()}
+});
+})();
+
 </script>
 
 <style id="kx-pc-css">.kx-pc{display:grid;gap:8px;margin:2px 0 4px;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.28)}.kx-pc-h{display:grid;gap:2px}.kx-pc-h b{font-size:15px}.kx-pc-h small,.kx-pc-n{font-size:12.5px;line-height:1.6;color:var(--muted,#b9b4e6)}.kx-pc-b{min-height:46px;font-size:15px}.kx-pc-i{text-align:center;letter-spacing:6px;font-size:20px}.kx-pc-c{min-height:48px;font-size:16px;border-radius:16px;position:relative;overflow:hidden;transition:background-color .22s ease,color .22s ease,box-shadow .22s ease,opacity .22s ease}
@@ -12915,7 +13205,8 @@ document.addEventListener("click",async function(e){var b=e.target.closest&&e.ta
  if(k==="del"){if(await kxConfirm("حذف الإعلان نهائيًا؟ سيختفي من عند كل الطلاب.",{ok:"حذف",cancel:"رجوع",danger:1}))adSave(function(){return null},"🗑 تم حذف الإعلان")}},true);
 document.addEventListener("change",function(e){if(!e.target||e.target.id!=="kxAdFile"||!e.target.files[0])return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var M=900,w=im.width,hh=im.height,s=Math.min(1,M/Math.max(w,hh)),c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(hh*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ADD.img=c.toDataURL("image/jpeg",.72);adPaint()};im.onerror=function(){bkToast("تعذّر قراءة الصورة")};im.src=fr.result};fr.readAsDataURL(e.target.files[0])},true);
 function bkToast(m){try{toast(m)}catch(e){alert(m)}}
-function bkLS(){var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(kx-|kalimo-|sm|boombrawl-)/.test(k))o[k]=localStorage.getItem(k)}}catch(e){}return o}
+function bkSkip(k){return /^(kx-teacher-sess|kx-teacher-mode|kx-sb-|kx-sm-cl-|kx-rc:|kx-off)/.test(k)}
+function bkLS(){var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(kx-|kalimo-|sm|boombrawl-)/.test(k)&&!bkSkip(k))o[k]=localStorage.getItem(k)}}catch(e){}return o}
 async function bkExport(){try{var se=tSess();if(!se){bkToast("سجّل دخول المعلم أولاً");return}
 var q=await tApi("/rest/v1/quizzes?select=*&teacher_id=eq."+se.uid+"&limit=1000",{method:"GET"});if(!q.ok)throw 1;var quizzes=await q.json();
 var me=null;try{me=typeof clMe==="function"?await clMe():tchMe()}catch(e){me=tchMe()}var cls=null;
@@ -12931,7 +13222,8 @@ var nq=(d.quizzes||[]).length,ns=d.class_settings&&Array.isArray(d.class_setting
 if(!await kxConfirm("استرداد "+nq+" درس/اختبار و "+ns+" طالب؟\nسيتم استبدال الطلاب والمجموعات الحالية بما في الملف، وتحديث الدروس والاختبارات.",{ok:"استرداد",cancel:"رجوع",danger:1}))return;
 var ok=0;for(var i=0;i<nq;i++){var x=Object.assign({},d.quizzes[i],{teacher_id:se.uid});var r=await tApi("/rest/v1/quizzes?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:x});if(r.ok)ok++}
 if(d.class_settings){var cs=d.class_settings;await tWrite(function(){return{students:Array.isArray(cs.students)?cs.students:[],groups:Array.isArray(cs.groups)?cs.groups:[]}})}
-try{var L=d.local||{};Object.keys(L).forEach(function(k){if(/^(kx-|kalimo-|sm|boombrawl-)/.test(k))localStorage.setItem(k,L[k])})}catch(e){}
+try{var L=d.local||{};Object.keys(L).forEach(function(k){if(/^(kx-|kalimo-|sm|boombrawl-)/.test(k)&&!bkSkip(k))localStorage.setItem(k,L[k])})}catch(e){}
+try{var _s1=tSess();if(_s1&&_s1.uid&&d.class_settings){var _cs=d.class_settings;localStorage.setItem("kx-sm-students-"+_s1.uid,JSON.stringify(Array.isArray(_cs.students)?_cs.students:[]));localStorage.setItem("kx-sm-groups-"+_s1.uid,JSON.stringify(Array.isArray(_cs.groups)?_cs.groups:[]));localStorage.removeItem("kx-sm-cl-k-"+_s1.uid)}}catch(e){}
 bkToast("✅ تم استرداد "+ok+" من "+nq+" درس/اختبار"+(d.class_settings?" وبيانات الفصل":"")+" — سيُعاد التحميل");setTimeout(function(){location.reload()},1500)}catch(e){bkToast(e&&e.message==="bad"?"الملف ليس نسخة صالحة — استخدم ملف «تصدير نسخة كاملة» أو «نسخة JSON» من الإعدادات":"تعذّر الاسترداد — تحقق من الملف والإنترنت")}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-kxbk]");if(!b)return;e.preventDefault();e.stopPropagation();if(b.dataset.kxbk==="exp")bkExport();else{var f=document.getElementById("kxBkFile");if(f){f.value="";f.click()}}},true);
 document.addEventListener("change",function(e){if(e.target&&e.target.id==="kxBkFile"&&e.target.files&&e.target.files[0])bkImport(e.target.files[0])},true);
