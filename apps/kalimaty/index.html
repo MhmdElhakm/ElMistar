@@ -5424,9 +5424,137 @@ var smFailAt=0;
 function smWriteFail(){try{window.__smSaveFail=Date.now();if(Date.now()-smFailAt<8000)return;smFailAt=Date.now();toast('⚠️ تعذّر حفظ البيانات على هذا الجهاز — لا تُغلق التطبيق الآن','error');}catch(x){}}
 function smWriteKV(k,v){try{if(!k)throw new Error('nokey');localStorage.setItem(k,v);if(localStorage.getItem(k)!==v)throw new Error('verify');return true;}catch(e){smWriteFail();return false;}}
 function smEnsureKeys(){if(!LS_S||!LS_G){try{smSetKeys(smKeyOwner||smOwner());}catch(e){}}}
-function saveLocal(){smEnsureKeys();try{smStampChanges();}catch(e){}smWriteKV(LS_S,JSON.stringify(students));smWriteKV(LS_G,JSON.stringify(groups));try{var L=$('lastSync');if(L)L.textContent='آخر حفظ: '+stampNow();}catch(e){}try{clScheduleAutoPush();}catch(e){}try{window.__kxBakNow&&window.__kxBakNow();}catch(e){}}
+/* ===== تخزين الطلاب في IndexedDB + مخزن صور منفصل ===== */
+var KXDB='kx-sm-store',KXRO='roster',KXPH='photos',kxDbP=null,kxIdbReady=false,kxMirrorAt=0,kxDirtyBoot=false,kxSeen={};
+window.__kxSmDb=window.__kxSmDb||{idbErr:'',mirrorErr:'',ready:false,lastSave:0,mode:'localStorage',photos:0};
+function kxDbOpen(){if(kxDbP)return kxDbP;kxDbP=new Promise(function(res,rej){try{var q=indexedDB.open(KXDB,1);q.onupgradeneeded=function(){var d=q.result;try{if(!d.objectStoreNames.contains(KXRO))d.createObjectStore(KXRO)}catch(e){}try{if(!d.objectStoreNames.contains(KXPH))d.createObjectStore(KXPH)}catch(e){}};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error||new Error('idb'))};q.onblocked=function(){rej(new Error('blocked'))}}catch(e){rej(e)}});return kxDbP}
+function kxDbTx(store,mode,fn){return kxDbOpen().then(function(db){return new Promise(function(res,rej){try{var t=db.transaction(store,mode||'readonly');var r=fn(t.objectStore(store));t.oncomplete=function(){res(r&&r.result!==undefined?r.result:true)};t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)}}catch(e){rej(e)}})})}
+function kxDbGet(o){return kxDbTx(KXRO,'readonly',function(s){return s.get(String(o))}).then(function(r){return (r&&typeof r==='object')?r:null}).catch(function(){return null})}
+function kxDbPut(o,v){return kxDbTx(KXRO,'readwrite',function(s){s.put(v,String(o));return{}})}
+function kxDbAll(){return kxDbTx(KXRO,'readonly',function(s){return s.getAll()}).catch(function(){return []})}
+function kxPhPut(id,u){return kxDbTx(KXPH,'readwrite',function(s){s.put(u,String(id));return{}}).catch(function(){return false})}
+function kxPhDel(id){return kxDbTx(KXPH,'readwrite',function(s){s.delete(String(id));return{}}).catch(function(){return false})}
+function kxStripRow(r){if(!r)return r;var c={},k;for(k in r){if(Object.prototype.hasOwnProperty.call(r,k))c[k]=r[k]}if(c.profileImage)c._ph=1;c.profileImage='';return c}
+function kxStripRows(rows){return (rows||[]).map(kxStripRow)}
+var kxPhotoP=Promise.resolve(true);
+function kxSyncPhotos(){
+  var puts=[],dels=[];
+  try{(students||[]).forEach(function(s){
+    if(!s||!s.id)return;
+    var u=s.profileImage||'';
+    if(u){if(kxSeen[s.id]!==u){kxSeen[s.id]=u;puts.push([s.id,u]);try{window.__kxSmDb.photos=(window.__kxSmDb.photos||0)+1}catch(e){}}s._ph=1}
+    else if(s._ph){delete s._ph;kxSeen[s.id]='';dels.push(s.id)}
+  })}catch(e){}
+  if(!puts.length&&!dels.length)return kxPhotoP;
+  kxPhotoP=kxDbOpen().then(function(db){return new Promise(function(res,rej){
+    try{
+      var t=db.transaction(KXPH,'readwrite'),st=t.objectStore(KXPH);
+      dels.forEach(function(id){st.delete(String(id))});
+      puts.forEach(function(p){st.put(p[1],String(p[0]))});
+      t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)};t.onabort=function(){rej(t.error)};
+    }catch(e){rej(e)}
+  })}).catch(function(){return false});
+  return kxPhotoP;
+}
+function kxAlarm(){try{smWriteFail()}catch(e){}try{window.__kxSmDb.fatal=true}catch(e){}try{window.__kxSmBanner&&window.__kxSmBanner('both')}catch(e){}}
+var kxSaveT=null,kxLastSaveP=Promise.resolve(true);
+function kxSaveNow(){
+  var o=smKeyOwner||'local';
+  kxLastSaveP=kxSyncPhotos().then(function(phOk){
+    var data={at:Date.now(),students:kxStripRows(students),groups:groups};
+    return kxDbPut(o,data).then(function(){
+      kxIdbReady=true;
+      try{window.__kxSmDb.idbErr='';window.__kxSmDb.ready=true;window.__kxSmDb.mode='indexeddb'}catch(e){}
+      try{kxWriteMirror(phOk===false)}catch(e){}
+      return true;
+    }).catch(function(e){
+      try{window.__kxSmDb.idbErr=String(e&&e.message||e||'idb')}catch(x){}
+      var ok=false;try{ok=kxWriteMirror(true)}catch(x){}
+      if(!ok){kxAlarm()}else{try{window.__kxSmBanner&&window.__kxSmBanner('idb')}catch(x){}}
+      return false;
+    });
+  });
+  return kxLastSaveP;
+}
+function kxSaveIdb(){
+  if(kxSaveT)clearTimeout(kxSaveT);
+  kxSaveT=setTimeout(function(){kxSaveT=null;kxSaveNow()},120);
+}
+function kxWriteMirror(keepPhotos){
+  var okS=true,okG=true;
+  var rows=keepPhotos?students:kxStripRows(students);
+  try{localStorage.setItem(LS_S,JSON.stringify(rows));okS=localStorage.getItem(LS_S)!==null}catch(e){okS=false}
+  try{localStorage.setItem(LS_G,JSON.stringify(groups));okG=localStorage.getItem(LS_G)!==null}catch(e){okG=false}
+  try{kxMirrorAt=Date.now();localStorage.setItem('kx-sm-at-'+(smKeyOwner||'local'),String(kxMirrorAt))}catch(e){}
+  try{window.__kxSmDb.mirrorErr=(okS&&okG)?'':'quota'}catch(e){}
+  return okS&&okG;
+}
+function saveLocal(){
+  smEnsureKeys();kxDirtyBoot=true;
+  try{smStampChanges();}catch(e){}
+  try{kxSyncPhotos();}catch(e){}
+  kxSaveIdb();
+  try{var L=$('lastSync');if(L)L.textContent='آخر حفظ: '+stampNow();}catch(e){}
+  try{clScheduleAutoPush();}catch(e){}
+  try{window.__kxBakNow&&window.__kxBakNow();}catch(e){}
+  try{window.__kxSmDb.lastSave=Date.now()}catch(e){}
+}
+function kxSmHydrate(o){
+  o=o||smKeyOwner||'local';
+  return kxDbGet(o).then(function(rec){
+    if(!rec){if(students.length||groups.length)kxSaveIdb();return false}
+    if(kxDirtyBoot)return false;
+    if(rec.at&&kxMirrorAt&&rec.at<kxMirrorAt){kxSaveIdb();return false}
+    if(Array.isArray(rec.students))students=rec.students;
+    if(Array.isArray(rec.groups))groups=rec.groups;
+    kxIdbReady=true;
+    try{window.__kxSmDb.mode='indexeddb';window.__kxSmDb.ready=true}catch(e){}
+    try{smSnap=smSnapNow()}catch(e){}
+    try{applyFilters()}catch(e){}try{renderGroups()}catch(e){}try{renderHome()}catch(e){}
+    return true;
+  }).catch(function(){return false});
+}
+function kxSmPhotos(){
+  var keys=[];
+  return kxDbTx(KXPH,'readonly',function(s){return s.getAllKeys()}).then(function(k){return k||[]}).catch(function(){return []}).then(function(keys){
+    if(!keys||!keys.length)return 0;
+    var pairs=[];
+    return kxDbOpen().then(function(db){return new Promise(function(res){
+      var t=db.transaction(KXPH);var st=t.objectStore(KXPH);
+      keys.forEach(function(k){var g=st.get(k);g.onsuccess=function(){pairs.push([k,g.result])}});
+      t.oncomplete=function(){res(pairs)};t.onerror=function(){res(pairs)};t.onabort=function(){res(pairs)};
+    })}).then(function(pairs){
+      var map={};pairs.forEach(function(p){if(p[1])map[p[0]]=p[1]});
+      var n=0;
+      (students||[]).forEach(function(s){if(s&&s.id&&!s.profileImage&&map[s.id]){s.profileImage=map[s.id];s._ph=1;n++}});
+      try{window.__kxSmDb.photosAttached=n}catch(e){}
+      if(n){try{smSnap=smSnapNow()}catch(e){}try{applyFilters()}catch(e){}try{renderGroups()}catch(e){}try{renderHome()}catch(e){}}
+      return n;
+    });
+  }).catch(function(){return 0});
+}
+function kxPhCount(){return kxDbTx(KXPH,'readonly',function(s){return s.getAllKeys()}).then(function(k){return (k||[]).length}).catch(function(){return 0})}
+function kxSmStats(){
+  var ls={},total=0,top=[];
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i),v=localStorage.getItem(k)||'';total+=k.length+v.length;var g=k.split('-').slice(0,2).join('-');ls[g]=(ls[g]||0)+v.length;top.push([k,v.length])}}catch(e){}
+  top.sort(function(a,b){return b[1]-a[1]});
+  return kxDbAll().then(function(all){
+    var rows=0,chars=0;(all||[]).forEach(function(rec){if(rec&&Array.isArray(rec.students)){rows+=rec.students.length;try{chars+=JSON.stringify(rec).length}catch(e){}}});
+    var est=null;try{est=navigator.storage&&navigator.storage.estimate?navigator.storage.estimate():null}catch(e){}
+    var tmo=new Promise(function(r){setTimeout(function(){r(null)},1500)});
+    return Promise.race([Promise.resolve(est).catch(function(){return null}),tmo]).then(function(e){
+      return kxPhCount().then(function(pc){
+      return {lsChars:total,lsTop:top.slice(0,6),idbStudents:rows,idbChars:chars,phCount:pc,usage:(e&&e.usage)||0,quota:(e&&e.quota)||0,idbReady:kxIdbReady,idbErr:window.__kxSmDb.idbErr||'',mirrorErr:window.__kxSmDb.mirrorErr||''};
+      });
+    });
+  }).catch(function(){return {lsChars:total,lsTop:top.slice(0,6),idbStudents:0,idbChars:0,usage:0,quota:0,idbReady:kxIdbReady,idbErr:'idb',mirrorErr:window.__kxSmDb.mirrorErr||''}});
+}
+var kxBootP=Promise.resolve(true);
+function kxSmBootChain(o){kxBootP=kxSmHydrate(o).then(function(){return kxSmPhotos()}).catch(function(){return 0});return kxBootP}
+try{window.__kxSmReady=function(){return kxBootP};window.__kxSmFlush=function(){try{if(kxSaveT){clearTimeout(kxSaveT);kxSaveT=null}}catch(e){}return kxSaveNow().then(function(){return kxPhotoP}).then(function(){return true}).catch(function(e){return String(e&&e.message||e)})};window.__kxSmStats=kxSmStats;window.__kxSmPhCount=kxPhCount;window.__kxSmHydrateNow=function(){return kxSmHydrate().then(kxSmPhotos)};}catch(e){}
+
 try{window.__kxSm={get:function(){return students},save:function(){saveLocal()}};}catch(e){}
-function loadLocal(){smEnsureKeys();try{var a=JSON.parse(localStorage.getItem(LS_S)||'[]');students=Array.isArray(a)?a:[];}catch(e){students=[];}try{var b=JSON.parse(localStorage.getItem(LS_G)||'[]');groups=Array.isArray(b)?b:[];}catch(e){groups=[];}try{smSnap=smSnapNow();}catch(e){}}
+function loadLocal(){smEnsureKeys();try{var a=JSON.parse(localStorage.getItem(LS_S)||'[]');students=Array.isArray(a)?a:[];}catch(e){students=[];}try{var b=JSON.parse(localStorage.getItem(LS_G)||'[]');groups=Array.isArray(b)?b:[];}catch(e){groups=[];}try{smSnap=smSnapNow();}catch(e){}try{kxMirrorAt=parseInt(localStorage.getItem('kx-sm-at-'+(smKeyOwner||'local'))||'0',10)||0}catch(e){}}
 function persistAndRender(){saveLocal();try{applyFilters();}catch(e){}try{renderGroups();}catch(e){}try{renderHome();}catch(e){}}
 
 function $(id){return document.getElementById('sm_'+id);}
@@ -6431,7 +6559,7 @@ function clScheduleAutoPush(){
   clearTimeout(clAutoTimer);
   clAutoTimer=setTimeout(function(){clPush(true);},1200);
 }
-function saveLocalSilent(){smEnsureKeys();try{smStampChanges();}catch(e){}smWriteKV(LS_S,JSON.stringify(students));smWriteKV(LS_G,JSON.stringify(groups));try{window.__kxBakNow&&window.__kxBakNow();}catch(e){}}
+function saveLocalSilent(){saveLocal();}
 function fallbackCopyApps(t){try{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}catch(e){}}
 function getTeacher(){return {};}function saveTeacherLocal(){}function cleanUsername(s){return String(s||'');}function refreshTeacherSec(){}function isCloudLinked(){return false;}function pushTeacherToFb(){}function saveTeacherRegistry(){}
 (function initSettings(){
@@ -6552,7 +6680,7 @@ function smBoot(){
   smKeyOwner=o;smSetKeys(o);
   WA_T={late:WA_T_DEFAULT.late,remind:WA_T_DEFAULT.remind,absent:WA_T_DEFAULT.absent,quick:WA_T_DEFAULT.quick,receipt:WA_T_DEFAULT.receipt};
   clDirty=false;clForceEmpty=false;
-  loadWaTemplates();loadLocal();selected.clear();gradeFilter='';smTab='tabHome';smSearch='';smGSearch='';
+  loadWaTemplates();loadLocal();try{kxSmBootChain(o)}catch(e){}selected.clear();gradeFilter='';smTab='tabHome';smSearch='';smGSearch='';
   try{smRememberOwner(o);}catch(e){}
   try{smAdoptOrphans(o);}catch(e){}
   fillGrades();fillColors();fillStudentGroups();
@@ -15877,4 +16005,375 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 .au-link small{font-size:12.5px;line-height:1.7;font-weight:800;color:var(--muted,#b9b4dc)}
 .au-link .au-diag{font-size:11.5px;font-weight:700;opacity:.75}
 .au-link .btn{min-height:44px;border-radius:999px;font-size:14px;font-weight:800}
+</style>
+<script id="kx-sm-ui">(function(){
+function fmt(n){n=+n||0;if(n>=1048576)return (n/1048576).toFixed(1)+' ميجا';if(n>=1024)return Math.round(n/1024)+' كيلو';return n+' بايت'}
+var BAR=null;
+function bar(kind){
+  if(!BAR){BAR=document.createElement('div');BAR.id='kx-sm-warn';BAR.setAttribute('role','status');
+    BAR.innerHTML='<div class="kxw-t"><b></b><small></small></div><div class="kxw-a"><button type="button" class="kxw-push">رفع للسحابة</button><button type="button" class="kxw-retry">إعادة المحاولة</button><button type="button" class="kxw-x" aria-label="إغلاق">×</button></div>';
+    document.body.appendChild(BAR);
+    BAR.querySelector('.kxw-push').onclick=function(){try{document.getElementById('sm_clPushBtn').click();toast('جارٍ الرفع للسحابة…')}catch(e){}};
+    BAR.querySelector('.kxw-retry').onclick=function(){try{window.__kxSm.save();toast('جارٍ إعادة الحفظ على الجهاز…')}catch(e){}};
+    BAR.querySelector('.kxw-x').onclick=function(){BAR.classList.remove('show')};
+  }
+  var t=BAR.querySelector('b'),s=BAR.querySelector('small');
+  if(kind==='both'){t.textContent='تعذّر الحفظ على الجهاز';s.textContent='البيانات في الذاكرة فقط — ارفعها للسحابة قبل ما تقفل التطبيق.'}
+  else{t.textContent='قاعدة الجهاز متعطّلة مؤقتًا';s.textContent='النسخة على الجهاز محدَّثة بدون صور الطلاب — البيانات كلها في الذاكرة. جرّب إعادة المحاولة.'}
+  BAR.classList.add('show');
+}
+window.__kxSmBanner=bar;
+function inject(){
+  var body=document.querySelector('#sm_settingsModal .sheet-body');
+  if(!body||document.getElementById('kx-sm-st'))return;
+  var sec=document.createElement('div');sec.id='kx-sm-st';
+  sec.style.cssText='background:var(--bg-elevated,#241f52);border:1px solid var(--border,#ffffff22);border-radius:16px;padding:13px 14px;margin-bottom:10px';
+  sec.innerHTML='<div style="font-size:13.5px;font-weight:900;display:flex;align-items:center;gap:8px;margin-bottom:6px"><i class="bx bx-save" style="color:var(--accent,#8b7cf6);font-size:18px"></i> مساحة التخزين</div><div id="kx-sm-st-body" style="font-size:12.5px;font-weight:800;line-height:2;color:var(--text-secondary,#cfc9f5)">جارٍ الحساب…</div><div class="set-row" style="margin-top:8px"><button type="button" class="btn btn-outline btn-sm" id="kx-sm-st-refresh"><i class="bx bx-refresh"></i> تحديث</button></div>';
+  body.insertBefore(sec,body.firstChild);
+  sec.querySelector('#kx-sm-st-refresh').onclick=function(){fill()};
+  fill();
+}
+function fill(){
+  var b=document.getElementById('kx-sm-st-body');if(!b)return;
+  b.textContent='جارٍ الحساب…';
+  Promise.resolve(window.__kxSmStats?window.__kxSmStats():null).then(function(s){
+    if(!s){b.textContent='غير متاح على هذا المتصفح';return}
+    var rows=[];
+    rows.push('قاعدة الجهاز (IndexedDB): '+s.idbStudents+' طالب · '+fmt(s.idbChars));
+    rows.push('نسخة localStorage: '+fmt(s.lsChars));
+    if(s.quota)rows.push('المستخدم من مساحة الموقع: '+fmt(s.usage)+' من '+fmt(s.quota));
+    rows.push('صور الطلاب محفوظة في قاعدة الجهاز، مش في نسخة localStorage');
+    var st=s.idbErr?('<span style="color:#ff9aa8">قاعدة الجهاز: '+s.idbErr+'</span>'):'<span style="color:#5be3ab">قاعدة الجهاز تعمل</span>';
+    if(s.mirrorErr)st+=' · <span style="color:#ffb020">نسخة localStorage ممتلئة</span>';
+    rows.push(st);
+    b.innerHTML=rows.join('<br>');
+  }).catch(function(){b.textContent='تعذّر الحساب'});
+}
+var n=0;
+var iv=setInterval(function(){inject();if(++n>40)clearInterval(iv)},1500);
+document.addEventListener('DOMContentLoaded',inject);
+})();</script>
+<style id="kx-sm-ui-css">
+#kx-sm-warn{position:fixed;left:10px;right:10px;bottom:78px;z-index:2147482000;display:none;flex-direction:column;gap:8px;padding:12px 13px;border-radius:18px;background:#3a1030;border:1px solid #ff6b81aa;box-shadow:0 18px 40px -16px #000c}
+#kx-sm-warn.show{display:flex}
+#kx-sm-warn b{display:block;font-size:14px;font-weight:900;color:#ffd9de}
+#kx-sm-warn small{display:block;font-size:12.5px;line-height:1.8;font-weight:800;color:#ffc2cb;margin-top:2px}
+#kx-sm-warn .kxw-a{display:flex;gap:8px;flex-wrap:wrap}
+#kx-sm-warn button{flex:1;min-width:110px;min-height:42px;border-radius:999px;font-size:13.5px;font-weight:900;border:0;font-family:inherit}
+#kx-sm-warn .kxw-push{background:#ff6b81;color:#fff}
+#kx-sm-warn .kxw-retry{background:#ffffff1f;color:#ffd9de}
+#kx-sm-warn .kxw-x{flex:0 0 42px;min-width:42px;background:#ffffff14;color:#ffd9de;font-size:18px}
+</style>
+<script id="kx-yt40">(function(){
+'use strict';
+var pendingStudent=null,studentCodeSeen='',studentRead={uid:'',state:'idle',total:0,valid:0,matched:0,pub:0,other:0},repaintTimer=null,autoOpenAt=0;
+/* ---- polish36: local-first student video store ---- */
+function sUid(){try{var se=sbSess();return (se&&se.uid)||''}catch(e){return ''}}
+function stKey(u){return u?'kx-vids-'+u:''}
+function blankStore(){return {v:1,last:'',codes:{}}}
+function loadStore(u){var k=stKey(u);if(!k)return blankStore();var st=null;try{st=JSON.parse(localStorage.getItem(k)||'null')}catch(e){st=null}if(!st||typeof st!=='object'||!st.codes||typeof st.codes!=='object')st=blankStore();return st}
+function saveStore(u,st){var k=stKey(u);if(!k)return false;var ks=Object.keys(st.codes);if(ks.length>10){ks.sort(function(a,b){return (+st.codes[a].ts||0)-(+st.codes[b].ts||0)});for(var i=0;i<ks.length-10;i++)delete st.codes[ks[i]]}try{localStorage.setItem(k,JSON.stringify(st));return true}catch(e){return false}}
+function cleanList(a){return (Array.isArray(a)?a:[]).filter(valid)}
+function importOld(u,st){var pre='kx-tq-video-s-'+u+'-',ch=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf(pre)!==0)continue;var cd=k.slice(pre.length).toUpperCase(),r=cleanList(read(k));if(!cd||!r.length)continue;if(st.codes[cd]&&st.codes[cd].rows&&st.codes[cd].rows.length)continue;st.codes[cd]={rows:r,ts:0,legacy:1};if(!st.last)st.last=cd;ch=true}}catch(e){}return ch}
+function studentView(){
+ var se=null;try{se=sbSess()}catch(e){}
+ if(!se||!se.uid)return {state:'nosession',rows:[],code:'',text:'سجّل دخول الطالب لعرض فيديوهات معلمك.'};
+ var u=se.uid,c=sc(),st=loadStore(u);
+ try{if(importOld(u,st))saveStore(u,st)}catch(e){}
+ var pub=function(x){return sorted(cleanList(x).filter(isPub))};
+ var ent=c?st.codes[c]:null,rowsNow=ent?pub(ent.rows):[],src=c,state='none',text='';
+ if(rowsNow.length)state=c?'live':'nocode';
+ else{var altK=st.last&&st.last!==c?st.codes[st.last]:null,alt=altK?pub(altK.rows):[];if(alt.length){state=c?'mismatch':'nocode';rowsNow=alt;src=st.last}}
+ if(state==='mismatch')text='هذه الفيديوهات محفوظة على الجهاز، وقد تكون لكود معلم آخر (كود '+src+').';
+ else if(state==='nocode'){var known=typeof AUC!=='undefined'&&AUC.uid===u&&AUC.info===null;text=known?'حساب الطالب غير مرتبط بفصل الآن. هذه قائمة الفيديوهات المحفوظة على الجهاز.':navigator.onLine===false?'لا يوجد إنترنت للتحقق من كود المعلم. هذه قائمة الفيديوهات المحفوظة على الجهاز.':'تعذّر التحقق من كود المعلم الآن. هذه قائمة الفيديوهات المحفوظة على الجهاز.'}
+ else if(state==='live'){
+  if(!c)text='';
+  else if(navigator.onLine===false)text='أنت بدون إنترنت. هذه قائمة الفيديوهات المحفوظة، والتشغيل يحتاج اتصالًا.';
+  else if(studentRead.uid===u&&studentRead.state==='error')text='تعذّر تحديث القائمة. هذه آخر نسخة محفوظة على الجهاز.';
+  else if(ent&&ent.empty)text='لا توجد فيديوهات منشورة الآن لهذا الكود. هذه آخر قائمة محفوظة على الجهاز.';
+ }
+ if(!rowsNow.length){
+  if(!c){var kn=typeof AUC!=='undefined'&&AUC.uid===u&&AUC.info===null;text=kn?'حساب الطالب غير مرتبط بفصل. أضف كود المعلم من حسابي.':navigator.onLine===false?'لا يوجد إنترنت للتحقق من كود المعلم. ستظهر الفيديوهات تلقائيًا بعد عودة الاتصال.':'جارٍ التحقق من كود المعلم…'}
+  else{var r=studentRead;
+   if(r.uid!==u||r.state==='idle'||r.state==='loading')text='جارٍ تحميل الفيديوهات…';
+   else if(r.state==='error')text=navigator.onLine===false?'لا يوجد إنترنت. ستظهر الفيديوهات تلقائيًا بعد عودة الاتصال.':'تعذّر تحميل فيديوهات المعلم. ستتم المحاولة عند فتح الدروس مجددًا.';
+   else if(!r.total)text=(typeof AUC!=='undefined'&&AUC.uid===u&&AUC.info)?'لا توجد فيديوهات منشورة لك الآن. اطلب من معلمك إضافة فيديو وحفظه.':'لم يرجع الخادم أي بيانات لحسابك. تأكد من ربط حسابك بكود المعلم ('+c+').';
+   else if(!r.valid)text='لم يصل أي فيديو منشور لهذا الحساب بعد. اطلب من معلمك إضافة فيديو وحفظه.';
+   else if(!r.matched)text='وصلت فيديوهات لكنها مسجلة بكود مختلف عن كودك ('+c+'). اطلب من معلمك التأكد من كود الفصل.';
+   else if(!r.pub)text='الفيديو موجود لكنه غير منشور بعد. سيظهر هنا تلقائيًا بعد أن يفتح معلمك قسم الفيديوهات.';
+   else text='لم تصل فيديوهات منشورة لهذا الكود. تحقق من حفظ المعلم للفيديو.'}
+ }
+ var mnote='';
+ if(state==='mismatch')mnote='نسخة محفوظة على الجهاز — قد تكون لكود معلم آخر (كود '+src+').';
+ else if(state==='nocode'){var unk=typeof AUC!=='undefined'&&AUC.uid===u&&AUC.info===null;mnote=unk?'نسخة محفوظة على الجهاز — حسابك غير مرتبط بفصل الآن.':'نسخة محفوظة على الجهاز — تعذّر التحقق من كود المعلم الآن.';}
+ else if(state==='live'&&ent&&ent.empty)mnote='نسخة محفوظة على الجهاز — لا يوجد فيديو منشور الآن لهذا الكود.';
+ return {state:state,rows:rowsNow,code:src,text:text,note:mnote};
+}
+function repaint(){clearTimeout(repaintTimer);repaintTimer=setTimeout(function(){try{if(!TCH.on&&!G&&!QZ.on&&document.getElementById('kyStudent'))render(true)}catch(e){}},50)}
+var V={teacher:[],student:[],tk:'',sk:'',open:true,busy:false,edit:'',err:'',draftTitle:'',draftUrl:'',draftExpl:'',draftQs:[]};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function read(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}}
+function write(k,a){try{localStorage.setItem(k,JSON.stringify(a));return true}catch(e){V.err='تعذّر حفظ نسخة الفيديوهات على الجهاز. النسخة السحابية لم تتغير.';return false}}
+function tc(){try{return String(TCH.me&&TCH.me.class_code||'').trim().toUpperCase()}catch(e){return ''}}
+function sc(){try{var se=sbSess();if(!se)return '';var a=typeof AUC!=='undefined'?AUC:null;if(a&&a.uid&&a.uid!==se.uid)return '';if(a&&a.info===null)return '';var c=a&&a.info;if(!c)c=JSON.parse(localStorage.getItem('kx-cls-cache-'+se.uid)||'null');var v=c&&(c.code||c.class_code);if(!v&&typeof S!=='undefined'&&S.profile&&!S.profile.teacher)v=S.profile.class_code;return String(v||'').trim().toUpperCase()}catch(e){return ''}}
+function key(t){try{var se=t?tSess():sbSess(),c=t?tc():sc();return se&&se.uid&&c?'kx-tq-video-'+(t?'t-':'s-')+se.uid+'-'+c:''}catch(e){return ''}}
+function rows(t){var k=key(t),prop=t?'teacher':'student',kp=t?'tk':'sk';if(k!==V[kp]){V[kp]=k;V[prop]=k?read(k):[];if(!Array.isArray(V[prop]))V[prop]=[]}return V[prop]}
+function isVideo(r){return !!(r&&r.settings&&r.settings.video&&r.settings.video.v===1)}
+function parse(raw){var s=String(raw||'').trim();if(/^[\w-]{11}$/.test(s))return s;try{var u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.port)return '';var h=u.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/,'');var id='';if(h==='youtu.be')id=u.pathname.split('/')[1];else if(h==='youtube.com'||h==='youtube-nocookie.com'){var p=u.pathname.split('/');if(u.pathname==='/watch')id=u.searchParams.get('v');else if(['shorts','embed','live','v'].indexOf(p[1])>=0)id=p[2]}return /^[\w-]{11}$/.test(id||'')?id:''}catch(e){return ''}}
+function valid(r){return isVideo(r)&&/^[\w-]{11}$/.test(r.settings.video.id||'')}
+function code(r){return String(r&&r.settings&&r.settings.video&&r.settings.video.code||'').trim().toUpperCase()}
+function sorted(a){return a.slice().sort(function(a,b){var x=+a.settings.video.order,y=+b.settings.video.order;return (isFinite(x)?x:0)-(isFinite(y)?y:0)||String(b.created_at||'').localeCompare(String(a.created_at||''))})}
+function isPub(x){var s=x&&x.status;if(s===undefined||s===null)return true;var v=String(s).trim().toLowerCase();return v===''||v==='published'}
+function capture(a,t){if(!t)try{pendingStudent={uid:(sbSess()||{}).uid,rows:a}}catch(e){}var c=t?tc():sc(),k=key(t);if(!k||!Array.isArray(a))return;var se=t?tSess():sbSess();var vids=a.filter(function(r){return valid(r)&&code(r)===c&&(!t||!r.teacher_id||r.teacher_id===se.uid)});if(!t){studentCodeSeen=c;try{var su=(se||{}).uid||'',st=loadStore(su),ent=c?st.codes[c]:null,list=cleanList(vids);if(list.length){st.codes[c]={rows:list,ts:Date.now()};st.last=c}else if(c){st.codes[c]={rows:(ent&&ent.rows)||[],ts:Date.now(),empty:1};if(!st.last)st.last=c}saveStore(su,st)}catch(e){}}V[t?'teacher':'student']=sorted(vids);V[t?'tk':'sk']=k;write(k,V[t?'teacher':'student'])}
+/* Observe only existing quiz reads. No new list request, timer or polling. */
+function wrap(fn,t){return async function(url,opt){var q=String(url),get=((opt&&opt.method)||'GET').toUpperCase()==='GET',list=/^\/rest\/v1\/quizzes\?/.test(q)&&get,me=!t&&/^\/rest\/v1\/rpc\/my_class(?:\?|$)/.test(q),uid='';try{uid=(sbSess()||{}).uid||''}catch(e){}if(list&&!t){studentRead={uid:uid,state:'loading',total:0,valid:0}}var r;try{r=await fn.apply(this,arguments)}catch(e){if(list&&!t){studentRead.state='error';repaint()}throw e}if(me){try{if(r.ok){var cls=await r.clone().json();if((sbSess()||{}).uid===uid){AUC.uid=uid;AUC.info=cls||null;AUC.fail=0;try{var ck='kx-cls-cache-'+uid;if(cls&&(cls.code||cls.class_code))localStorage.setItem(ck,JSON.stringify(cls));else localStorage.removeItem(ck)}catch(x){}repaint()}}}catch(e){}return r}if(!list)return r;if(!r.ok){if(!t){studentRead.state='error';repaint()}return r}try{var a=await r.clone().json();if(!Array.isArray(a))throw new Error('shape');if(!t)studentRead={uid:uid,state:'ok',total:a.length,valid:a.filter(valid).length,matched:a.filter(function(x){return valid(x)&&code(x)===sc()}).length,pub:a.filter(function(x){return valid(x)&&code(x)===sc()&&isPub(x)}).length,other:a.filter(function(x){return valid(x)&&code(x)!==sc()}).length};capture(a,t);if(!t)repaint();if(/[?&]select=\*(?:&|$)/.test(q))return r;var clean=a.filter(function(x){return !isVideo(x)});return new Response(JSON.stringify(clean),{status:r.status,statusText:r.statusText,headers:r.headers})}catch(e){if(!t){studentRead.state='error';repaint()}return r}}}
+var oldT=tApi,oldS=sbApi;tApi=wrap(oldT,true);sbApi=wrap(oldS,false);
+function refresh(){try{render(true)}catch(e){}}
+function rememberDraft(){syncDraft()}
+function error(s){V.err=s;var e=document.getElementById('kyErr');if(e){e.textContent=s;e.hidden=!s}}
+function newId(){if(crypto.randomUUID)return crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.floor(Math.random()*16);return (c==='x'?r:(r&3|8)).toString(16)})}
+function body(r){var x={id:r.id,teacher_id:(tSess()||{}).uid,kind:'quiz',title:r.title,description:'',questions:[],settings:r.settings,status:'published',class_code:tc(),updated_at:new Date().toISOString()};return x}
+async function commit(action,id,dir){if(V.busy)return;rememberDraft();if(!tc()||!tSess())return error('سجّل دخول المعلم أولًا.');if(navigator.onLine===false)return error('لا يوجد إنترنت. التغيير لم يُرفع، حاول بعد الاتصال.');var a=JSON.parse(JSON.stringify(rows(true))),out=[],ix=a.findIndex(function(r){return r.id===id}),method='POST',url='/rest/v1/quizzes?on_conflict=id';
+if(action==='save'){var title=V.draftTitle.trim(),v=parse(V.draftUrl);if(!title)return error('اكتب عنوان الفيديو.');if(!v)return error('اكتب رابط فيديو يوتيوب صحيحًا أو معرّف الفيديو.');var r=V.edit?a.find(function(x){return x.id===V.edit}):null;if(V.edit&&!r)return error('الفيديو لم يعد موجودًا. حدّث الدروس.');if(!r){r={id:newId(),created_at:new Date().toISOString(),settings:{video:{v:1,id:v,code:tc(),order:a.length?Math.max.apply(null,a.map(function(x){return +x.settings.video.order||0}))+1:0}}};a.push(r)}r.title=title;r.settings.video.id=v;var _q=readQs();if(_q.err)return error(_q.err);r.settings.video.expl=V.draftExpl.trim();r.settings.video.qs=_q.qs;out=[body(r)]}
+else if(action==='delete'){if(ix<0)return;if(!await kxConfirm('حذف هذا الفيديو من قائمة طلابك؟',{ok:'حذف',cancel:'رجوع',danger:1}))return;method='DELETE';url='/rest/v1/quizzes?id=eq.'+encodeURIComponent(id);a.splice(ix,1)}
+else if(action==='move'){var j=ix+dir;if(ix<0||j<0||j>=a.length)return;var r=a.splice(ix,1)[0];a.splice(j,0,r);a.forEach(function(r,i){r.settings.video.order=i});out=a.map(body)}
+V.busy=true;error('');refresh();try{var opts={noq:true,method:method,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}};if(method==='POST')opts.body=out;var res=await oldT(url,opts);if(!res.ok)throw new Error('h'+res.status);V.teacher=sorted(a);write(key(true),V.teacher);if(action==='save'){V.edit='';V.draftTitle='';V.draftUrl='';V.draftExpl='';V.draftQs=[]}V.err='';try{toast('تم الحفظ في السحابة. يظهر للطالب بعد تحديث دروسه.')}catch(e){}}catch(e){V.err='تعذّر الرفع. التغيير لم يُحفظ، بياناتك المكتوبة ما زالت هنا.'}finally{V.busy=false;refresh()}}
+function syncDraft(){
+ if(!document.getElementById('kyTeacher'))return;
+ var a=document.getElementById('kyTitle'),b=document.getElementById('kyUrl'),e=document.getElementById('kyExpl');
+ if(a)V.draftTitle=a.value;if(b)V.draftUrl=b.value;if(e)V.draftExpl=e.value;
+ var cards=document.querySelectorAll('#kyTeacher .ky-qcard'),out=[];
+ Array.prototype.forEach.call(cards,function(c){
+   var q={q:'',o:['','','',''],c:-1},t=c.querySelector('[data-qk="q"]');
+   if(t)q.q=t.value;
+   Array.prototype.forEach.call(c.querySelectorAll('[data-qk="o"]'),function(o){var j=+o.dataset.oj;if(j>=0&&j<4)q.o[j]=o.value});
+   var cr=c.querySelector('[data-qk="c"]:checked');if(cr)q.c=+cr.value;
+   out.push(q);
+ });
+ if(cards.length||!V.draftQs.length)V.draftQs=out;
+}
+function readQs(){
+ var out=[],err='';
+ (V.draftQs||[]).forEach(function(q){
+   if(err)return;
+   var t=String(q.q||'').trim(),o=(q.o||[]).map(function(x){return String(x||'').trim()});
+   var filled=o.filter(function(x){return !!x}).length;
+   if(!t&&!filled)return;
+   if(!t){err='اكتب نص السؤال أو احذفه.';return}
+   if(filled<4){err='املأ الاختيارات الأربعة للسؤال: '+t;return}
+   if(!(q.c>=0&&q.c<=3)){err='حدّد الإجابة الصحيحة للسؤال: '+t;return}
+   out.push({q:t,o:o,c:+q.c});
+ });
+ return {qs:out,err:err};
+}
+function qEditorHtml(){
+ var qs=V.draftQs||[];
+ var head='<div class="ky-qed"><div class="ky-qh"><b>الشرح المكتوب</b><small>اختياري — يظهر للطالب تحت الفيديو</small></div>'+
+  '<textarea id="kyExpl" class="inp ky-ta" maxlength="4000" rows="4" placeholder="اكتب شرحًا قصيرًا يظهر للطالب تحت الفيديو">'+esc(V.draftExpl)+'</textarea></div>';
+ var ed='<div class="ky-qed"><div class="ky-qh"><b>أسئلة «اختبر نفسك»</b><small>اختياري — '+qs.length+' سؤال</small></div>';
+ ed+=qs.length?qs.map(function(q,i){
+   return '<div class="ky-qcard"><div class="ky-qrow"><span class="ky-num">'+(i+1)+'</span><input class="inp" data-qk="q" maxlength="300" placeholder="نص السؤال" value="'+esc(q.q)+'"></div>'+
+    '<div class="ky-opts">'+[0,1,2,3].map(function(j){
+      return '<div class="ky-opt"><input type="radio" name="kyC'+i+'" data-qk="c" value="'+j+'" '+(+q.c===j?'checked':'')+' aria-label="الإجابة الصحيحة '+(j+1)+'"><input class="inp" data-qk="o" data-oj="'+j+'" maxlength="200" placeholder="الاختيار '+(j+1)+'" value="'+esc((q.o&&q.o[j])||'')+'"></div>'}).join('')+'</div>'+
+    '<div class="ky-actions"><button type="button" data-ky="qup" data-qi="'+i+'" '+(i===0?'disabled':'')+' aria-label="لأعلى">↑</button><button type="button" data-ky="qdown" data-qi="'+i+'" '+(i===qs.length-1?'disabled':'')+' aria-label="لأسفل">↓</button><button type="button" data-ky="qdel" data-qi="'+i+'">حذف السؤال</button></div></div>'}).join(''):'<p class="ky-note">لا أسئلة بعد. أضف سؤالًا ليظهر للطالب كاختبار قصير.</p>';
+ ed+='<div class="ky-actions"><button type="button" data-ky="qadd">+ إضافة سؤال</button></div></div>';
+ return head+ed;
+}
+var playIcon='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l12-7z"/></svg>';
+var repairBusy=false,repairDone='';
+function repairVideos(){
+ if(repairBusy)return;if(!tc()||!tSess())return;if(navigator.onLine===false)return;
+ var bad=rows(true).filter(function(r){return isVideo(r)&&!isPub(r)});
+ if(!bad.length)return;
+ repairBusy=true;
+ var out=bad.map(function(r){r.status='published';return body(r)});
+ try{oldT('/rest/v1/quizzes?on_conflict=id',{noq:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:out}).then(function(res){if(!res.ok)throw new Error('h'+res.status);V.teacher=rows(true);write(key(true),V.teacher);refresh()}).catch(function(){}).then(function(){repairBusy=false})}catch(e){repairBusy=false}
+}
+function maybeRepair(){var k=tc();if(!k||repairDone===k)return;repairDone=k;repairVideos()}
+function teacherHtml(){maybeRepair();var a=rows(true);return '<section id="kyTeacher" class="acc'+(V.open?' open':'')+'" style="--ec:#ff667e"><button class="acc-h" type="button" data-ky="toggle" aria-expanded="'+V.open+'"><span class="acc-ic">'+playIcon+'</span><span class="acc-t"><b>فيديوهات يوتيوب</b><small>لطلاب كود '+esc(tc())+' · '+a.length+' فيديو</small></span><span class="acc-ch">⌄</span></button><div class="acc-b"><div class="ky-inner"><p class="ky-note">أضف فيديو بعنوانه. يُحفظ في السحابة ويصل مع تحديث دروس الطالب.</p><label for="kyTitle">عنوان الفيديو</label><input id="kyTitle" class="inp" maxlength="80" value="'+esc(V.draftTitle)+'" placeholder="مثال: شرح الوحدة الأولى"><label for="kyUrl">رابط يوتيوب أو معرّف الفيديو</label><input id="kyUrl" class="inp" dir="ltr" maxlength="500" value="'+esc(V.draftUrl)+'" placeholder="https://youtu.be/…">'+qEditorHtml()+'<div class="ky-actions"><button type="button" class="btn" data-ky="save" '+(V.busy?'disabled':'')+'>'+(V.busy?'جارٍ الحفظ…':V.edit?'حفظ التعديل':'إضافة الفيديو')+'</button>'+(V.edit?'<button class="btn ghost" data-ky="cancel">إلغاء</button>':'')+'</div><div id="kyErr" class="au-err" role="status" '+(V.err?'':'hidden')+'>'+esc(V.err)+'</div><div class="ky-list">'+a.map(function(r,i){return '<article class="ky-row"><div class="ky-title"><span class="ky-num">'+(i+1)+'</span><b>'+esc(r.title)+'</b></div><div class="ky-actions"><button data-ky="up" data-id="'+esc(r.id)+'" '+(V.busy||i===0?'disabled':'')+' aria-label="نقل لأعلى">↑</button><button data-ky="down" data-id="'+esc(r.id)+'" '+(V.busy||i===a.length-1?'disabled':'')+' aria-label="نقل لأسفل">↓</button><button data-ky="edit" data-id="'+esc(r.id)+'" '+(V.busy?'disabled':'')+'>تعديل</button><button data-ky="delete" data-id="'+esc(r.id)+'" '+(V.busy?'disabled':'')+'>حذف</button></div></article>'}).join('')+'</div>'+(!a.length?'<p class="ky-note">لا توجد فيديوهات بعد. يدعم روابط watch وshorts وembed وyoutu.be.</p>':'')+'</div></div></section>'}
+function studentHtml(){var opening=!document.getElementById('kyStudent');if(opening&&Date.now()-autoOpenAt>45000){autoOpenAt=Date.now();setTimeout(function(){try{if(sbSess()&&navigator.onLine!==false&&document.getElementById('kyStudent'))sqLoad(true)}catch(e){}},0)}var session=null;try{session=sbSess();if(session&&typeof aucLoad==='function')aucLoad()}catch(e){}try{if(session&&pendingStudent&&pendingStudent.uid===session.uid)capture(pendingStudent.rows,false)}catch(e){}var v=studentView(),a=v.rows,text=v.text;return '<section id="kyStudent"><div class="ky-sthead">'+playIcon+'<div><b>فيديوهات معلمك</b>'+'</div></div>'+(text?'<p class="ky-empty" role="status">'+esc(text)+'</p>':'')+'<div class="ky-list">'+a.map(function(r,i){return '<button type="button" class="ky-watch" data-ky="play" data-id="'+esc(r.id)+'">'+thumb(r.settings.video.id,'ky-row-image')+'<span><b>'+esc(r.title)+'</b><small>فيديو '+(i+1)+' · مشاهدة داخل التطبيق</small></span></button>'}).join('')+'</div></section>'}
+var vt=vTeacher;vTeacher=function(){try{if(TQ.list&&TQ.list.some(isVideo)){capture(TQ.list,true);TQ.list=TQ.list.filter(function(x){return !isVideo(x)})}}catch(e){}var h=vt.apply(this,arguments);if(!TCH.me||TCH.tab!=='quiz'||TQ.view==='edit'||TQ.view==='results'||h.indexOf('kyTeacher')>=0)return h;var nav=h.indexOf('<nav class="tabbar"');if(nav<0)nav=h.length;var k=h.lastIndexOf('</div>',nav);return k<0?h:h.slice(0,k)+teacherHtml()+h.slice(k)};
+var lc=lsnCard;lsnCard=function(){try{if(window.__sqHydrate)window.__sqHydrate();if(SQ.all&&SQ.all.some(isVideo)){capture(SQ.all,false);SQ.all=SQ.all.filter(function(x){return !isVideo(x)});if(SQ.list)SQ.list=SQ.list.filter(function(x){return !isVideo(x)})}}catch(e){}var h=lc.apply(this,arguments),k=h.lastIndexOf('</div>');return k<0?h:h.slice(0,k)+studentHtml()+h.slice(k)};
+/* Existing cached quiz payloads from earlier versions stay safe too. */
+function cleanCached(){try{if(TQ.list)TQ.list=TQ.list.filter(function(x){return !isVideo(x)});if(SQ.all)SQ.all=SQ.all.filter(function(x){return !isVideo(x)});if(SQ.list)SQ.list=SQ.list.filter(function(x){return !isVideo(x)})}catch(e){}}
+var apiP=null;
+function api(){if(window.YT&&window.YT.Player)return Promise.resolve(window.YT);if(apiP)return apiP;apiP=new Promise(function(resolve,reject){var done=false,prior=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{if(prior)prior()}catch(e){}done=true;resolve(window.YT)};var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=function(){apiP=null;reject(new Error('network'))};document.head.appendChild(s);setTimeout(function(){if(!done){apiP=null;reject(new Error('timeout'))}},12000)});return apiP}
+function thumb(id,cls){return '<span class="ky-thumb '+(cls||'')+'"><span class="ky-thumb-fallback">'+playIcon+'</span><img src="https://i.ytimg.com/vi/'+encodeURIComponent(id)+'/hqdefault.jpg" alt="صورة الفيديو" width="480" height="360" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></span>'}
+document.addEventListener('error',function(e){if(e.target.tagName==='IMG'&&e.target.closest('.ky-thumb'))e.target.style.display='none'},true);
+function showPlayer(r,srcNote){
+var id='kyPlayer-'+Date.now(),alive=true,player=null,timer=null,watch='https://www.youtube.com/watch?v='+encodeURIComponent(r.settings.video.id);
+function fallback(){return '<a class="ky-external" href="'+watch+'" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">المشاهدة على يوتيوب ↗</a>'}
+function msg(title,text,external){var box=document.getElementById(id);if(!box)return;box.innerHTML='<div class="ky-off"><b>'+esc(title)+'</b><span>'+esc(text)+'</span>'+(external?fallback():'')+'</div>'}
+function originError(){msg('يوتيوب لم يقبل إعدادات تشغيل هذه الصفحة','افتح التطبيق من رابطه المستضاف عبر HTTPS بدل ملف تيليجرام. الخطأ 153 يعني أن تعريف الصفحة مفقود أو غير مقبول، وليس أن الفيديو محذوف.',true)}
+var tname='';try{var inf=(typeof AUC!=='undefined')&&AUC.info;if(inf&&typeof inf.teacher==='string')tname=inf.teacher.trim()}catch(e){}
+kxModal('<button class="kx-mx" data-act="sb_close" aria-label="إغلاق الفيديو">×</button><div class="ky-modal" dir="rtl"><div class="ky-mhead"><span class="ky-mkick">فيديو من معلمك'+(tname?' · '+esc(tname):'')+'</span><h3 class="ky-mtitle">'+esc(r.title)+'</h3></div><div class="ky-hero"><div class="ky-frame" id="'+id+'"><button type="button" class="ky-poster" aria-label="تشغيل الفيديو">'+thumb(r.settings.video.id,'ky-poster-image')+'<span class="ky-scrim" aria-hidden="true"></span><span class="ky-playbtn" aria-hidden="true">'+playIcon+'</span></button></div></div><div class="ky-body">'+(srcNote?'<p class="ky-srcnote">'+esc(srcNote)+'</p>':'')+'<p class="ky-vidnote">المشاهدة تحتاج اتصالًا بالإنترنت.</p></div></div>');
+var modal=document.getElementById(id).closest('.kx-modal');var observer=new MutationObserver(function(){if(!modal.isConnected){alive=false;clearTimeout(timer);window.removeEventListener('offline',offline);try{if(player)player.destroy()}catch(e){}observer.disconnect()}});observer.observe(document.body,{childList:true});
+function offline(){if(!alive)return;clearTimeout(timer);try{if(player)player.destroy()}catch(e){}msg('لا يوجد اتصال بالإنترنت','اتصل بالشبكة ثم أغلق الفيديو وافتحه مرة أخرى.')}
+window.addEventListener('offline',offline);if(navigator.onLine===false){offline();return}
+document.getElementById(id).querySelector('button').onclick=function(){
+if(navigator.onLine===false)return offline();msg('جارٍ تجهيز الفيديو…','');
+api().then(function(Y){if(!alive)return;if(navigator.onLine===false)return offline();
+var vars={enablejsapi:'1',playsinline:'1',rel:'0',autoplay:'1'};if(/^https?:$/.test(location.protocol)&&location.origin!=='null')vars.origin=location.origin;
+var box=document.getElementById(id),frame=document.createElement('iframe');frame.id=id+'-iframe';frame.title=r.title;frame.referrerPolicy='strict-origin-when-cross-origin';frame.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(r.settings.video.id)+'?'+new URLSearchParams(vars).toString();box.replaceChildren(frame);
+timer=setTimeout(function(){if(alive){try{if(player)player.destroy()}catch(e){}msg('تعذّر الاتصال بمشغل الفيديو','تحقق من الإنترنت أو حظر يوتيوب، ثم افتح الفيديو مرة أخرى.',true)}},15000);
+player=new Y.Player(frame.id,{events:{onReady:function(){clearTimeout(timer)},onError:function(e){clearTimeout(timer);try{player.destroy()}catch(x){}if(e.data===153)originError();else if(e.data===100)msg('الفيديو غير متاح','قد يكون الفيديو محذوفًا أو خاصًا. اطلب من معلمك فيديو آخر.',true);else if(e.data===101||e.data===150)msg('التشغيل داخل التطبيق غير مسموح','مالك الفيديو منع تضمينه. يمكنك مشاهدته على يوتيوب.',true);else if(e.data===2||e.data===5)msg('تعذّر تهيئة مشغل الفيديو','قد تمنع إعدادات الصفحة أو المتصفح التشغيل. افتح التطبيق من رابطه المستضاف عبر HTTPS، أو شاهد الفيديو على يوتيوب.',true);else msg('تعذّر تشغيل الفيديو','تحقق من الاتصال. قد تكون إعدادات المتصفح أو الفيديو تمنع التشغيل.',true)}}});
+}).catch(function(){if(alive)msg(navigator.onLine===false?'لا يوجد اتصال بالإنترنت':'تعذّر تحميل مشغل يوتيوب','تحقق من الاتصال أو حظر يوتيوب، ثم افتح الفيديو مرة أخرى.',true)})
+};
+}
+function validQ(q){return !!(q&&String(q.q||'').trim()&&Array.isArray(q.o)&&q.o.length===4&&q.o.every(function(x){return String(x||'').trim()})&&q.c>=0&&q.c<=3)}
+function studyData(r){var v=(r&&r.settings&&r.settings.video)||{};return {expl:String(v.expl||'').trim(),qs:(Array.isArray(v.qs)?v.qs:[]).filter(validQ)}}
+function drawStudy(host){
+ var S=host.__kyq;if(!S)return;
+ var h='';
+ if(S.expl)h+='<section class="ky-expl"><span class="ky-lab">شرح المعلم</span><p>'+esc(S.expl)+'</p></section>';
+ if(S.qs.length){
+  var tot=S.qs.length;
+  h+='<section class="ky-quiz"><div class="ky-qhead"><b>اختبر نفسك</b><span class="ky-chip">'+(S.done?S.right+' / '+tot:'صح: '+S.right)+'</span></div>';
+  if(S.done){
+   var pct=tot?Math.round(S.right/tot*100):0;
+   h+='<div class="ky-res"><b>نتيجتك '+S.right+' من '+tot+'</b><small>'+(pct>=80?'ممتاز، فهمت الفيديو':pct>=50?'جيد، راجع الشرح مرة':'راجع الشرح ثم حاول مرة أخرى')+'</small><span class="ky-res-bar"><i style="width:'+pct+'%"></i></span><button type="button" class="ky-btn" data-kyq="retry">أعد المحاولة</button></div>';
+  }else{
+   var q=S.qs[S.i],picked=S.picked;
+   h+='<div class="ky-prog"><i style="width:'+Math.round((S.i+(picked>=0?1:0))/tot*100)+'%"></i></div>';
+   h+='<div class="ky-qmeta"><span>سؤال '+(S.i+1)+' من '+tot+'</span><span>'+tot+' سؤال · نتيجة فورية</span></div>';
+   h+='<p class="ky-qq">'+esc(q.q)+'</p><div class="ky-oa">';
+   q.o.forEach(function(o,j){
+     var cls='ky-ob';
+     if(picked>=0){if(j===q.c)cls+=' ok';else if(j===picked)cls+=' bad'}
+     var mark=picked>=0?(j===q.c?'✓':(j===picked?'✕':'')):'';
+     h+='<button type="button" class="'+cls+'" data-kyq="ans" data-oi="'+j+'" '+(picked>=0?'disabled':'')+'><span class="ky-badge">'+(j+1)+'</span><span class="ky-ot">'+esc(o)+'</span><span class="ky-mark">'+mark+'</span></button>';
+   });
+   h+='</div>';
+   if(picked>=0){
+     var ok=picked===q.c;
+     h+='<div class="ky-fb '+(ok?'ok':'bad')+'">'+(ok?'إجابة صحيحة':'إجابة غير صحيحة — الصحيح: '+esc(q.o[q.c]))+'</div>';
+     h+='<button type="button" class="ky-btn" data-kyq="next">'+(S.i+1>=S.qs.length?'عرض النتيجة':'السؤال التالي')+'</button>';
+   }
+  }
+  h+='</section>';
+ }
+ host.innerHTML=h;
+}
+function studyInject(r){
+ var d=studyData(r);if(!d.expl&&!d.qs.length)return false;
+ var host=document.querySelector('.kx-modal .ky-modal');if(!host)return false;
+ var frame=host.querySelector('.ky-frame');if(!frame)return false;
+ var wrap=document.createElement('div');wrap.className='ky-study';wrap.setAttribute('data-kyq-host','1');
+ var body=host.querySelector('.ky-body')||host;body.appendChild(wrap);
+ wrap.__kyq={expl:d.expl,qs:d.qs,i:0,picked:-1,right:0,done:false};
+ drawStudy(wrap);
+ return true;
+}
+var sp=showPlayer;
+showPlayer=function(r){var out=sp.apply(this,arguments);try{studyInject(r)}catch(e){}return out};
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-kyq]');if(!b)return;
+ var host=b.closest('[data-kyq-host]');if(!host||!host.__kyq)return;
+ e.preventDefault();e.stopPropagation();
+ var S=host.__kyq,a=b.dataset.kyq;
+ if(a==='ans'){if(S.picked>=0)return;var oi=+b.dataset.oi;S.picked=oi;if(oi===S.qs[S.i].c)S.right++;drawStudy(host)}
+ else if(a==='next'){if(S.i+1>=S.qs.length)S.done=true;else{S.i++;S.picked=-1}drawStudy(host)}
+ else if(a==='retry'){S.i=0;S.picked=-1;S.right=0;S.done=false;drawStudy(host)}
+},true);
+
+document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#kyTeacher'))syncDraft()});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ky]');if(!b)return;e.preventDefault();e.stopPropagation();var a=b.dataset.ky,id=b.dataset.id;if(a==='refresh'){if(!sbSess())return;b.disabled=true;try{if(sbSess()){AUC.info=void 0;AUC.fail=0;aucLoad();Promise.resolve(sqLoad(true)).finally(function(){repaint()})}}catch(x){b.disabled=false}return}if(a==='play'){var v=studentView(),r=v.rows.find(function(x){return x.id===id});if(r)showPlayer(r,v.note);return}if(V.busy)return;if(a==='qadd'){rememberDraft();V.draftQs.push({q:'',o:['','','',''],c:-1});refresh()}else if(a==='qdel'){rememberDraft();V.draftQs.splice(+b.dataset.qi,1);refresh()}else if(a==='qup'||a==='qdown'){rememberDraft();var qi=+b.dataset.qi,qj=qi+(a==='qup'?-1:1);if(qi>=0&&qj>=0&&qj<V.draftQs.length){var qq=V.draftQs.splice(qi,1)[0];V.draftQs.splice(qj,0,qq)}refresh()}else if(a==='toggle'){rememberDraft();V.open=!V.open;refresh()}else if(a==='save')commit('save');else if(a==='delete')commit('delete',id);else if(a==='up'||a==='down')commit('move',id,a==='up'?-1:1);else if(a==='cancel'){V.edit='';V.draftTitle='';V.draftUrl='';V.draftExpl='';V.draftQs=[];V.err='';refresh()}else if(a==='edit'){var r=rows(true).find(function(x){return x.id===id});if(r){V.edit=id;V.draftTitle=r.title;V.draftUrl='https://youtu.be/'+r.settings.video.id;V.draftExpl=String(r.settings.video.expl||'');V.draftQs=(Array.isArray(r.settings.video.qs)?r.settings.video.qs:[]).map(function(q){return {q:String(q&&q.q||''),o:[0,1,2,3].map(function(j){return String(q&&q.o&&q.o[j]||'')}),c:(q&&q.c>=0&&q.c<=3)?+q.c:-1}});V.err='';refresh();setTimeout(function(){var x=document.getElementById('kyTitle');if(x){x.focus();x.scrollIntoView({block:'center'})}},60)}}},true);
+window.__ky31={isPub:isPub,repairVideos:repairVideos,maybeRepair:maybeRepair,studentView:studentView,loadStore:loadStore,saveStore:saveStore,stKey:stKey,sUid:sUid,parse:parse,state:V,teacherHtml:teacherHtml,studentHtml:studentHtml,showPlayer:showPlayer,capture:capture,commit:commit,cleanCached:cleanCached,readStatus:function(){return studentRead},studyInject:studyInject,studyData:studyData,drawStudy:drawStudy,qEditorHtml:qEditorHtml,syncDraft:syncDraft,readQs:readQs};
+})();</script>
+<style id="kx-yt40-css">
+#kyTeacher{grid-column:1/-1!important;grid-row:auto!important;width:100%;min-width:0}#kyTeacher .acc-b>.ky-inner{display:flex;flex-direction:column;gap:10px;width:100%;padding:0}#kyTeacher label{font-size:12px;font-weight:800}#kyTeacher .inp{width:100%;min-width:0;min-height:46px;border-radius:14px}#kyTeacher .ky-note,.ky-modal .ky-note{font-size:12px;color:var(--muted,#bcb4db);line-height:1.8;margin:0}.ky-actions{display:flex;gap:7px;flex-wrap:wrap}.ky-actions button{min-height:40px;flex:1;border-radius:12px;border:1px solid #ffffff26;background:#ffffff12;color:var(--text,#fff);font:800 13px inherit;padding:8px 12px;cursor:pointer}.ky-actions button:disabled{opacity:.35}.ky-list{display:flex;flex-direction:column;gap:9px}.ky-row{padding:12px;border:1px solid #ffffff20;border-radius:17px;background:#ffffff08;display:flex;flex-direction:column;gap:10px}.ky-title{display:flex;align-items:center;gap:9px;font-size:14px}.ky-title b{overflow-wrap:anywhere}.ky-num{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:#ff667e22;color:#ffa2b2;flex:none}#kyStudent{display:flex;flex-direction:column;gap:12px;border-top:1px solid #ffffff24;margin-top:10px;padding:16px 14px}#kyStudent .ky-sthead{display:flex;align-items:center;gap:10px;color:#fff}#kyStudent .ky-sthead b{display:block;font-size:16px}#kyStudent small{display:block;font-size:12px;color:#d4cafa;margin-top:4px}.ky-watch{display:flex;align-items:center;gap:10px;text-align:right;background:#ffffff10;color:#fff;border:1px solid #ffffff25;border-radius:17px;padding:10px;font-family:inherit;cursor:pointer;width:100%}.ky-watch>span:last-child{min-width:0;flex:1}.ky-watch b{font-size:13.5px;line-height:1.55;overflow-wrap:anywhere;display:block}.ky-play{width:42px;height:42px;flex:none;border-radius:14px;background:#db3653;display:grid;place-items:center}.ky-modal{display:flex;flex-direction:column;gap:12px;padding-top:10px}.ky-modal>small{color:#ffa2b2;font-weight:800}.ky-modal h3{font-size:17px;line-height:1.7;margin:0;padding-left:24px}.ky-frame{position:relative;aspect-ratio:16/9;width:100%;background:#090610;border-radius:16px;overflow:hidden}.ky-frame iframe,.ky-frame>div{position:absolute;inset:0;width:100%;height:100%;border:0}.ky-off{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:14px;box-sizing:border-box;gap:8px;color:#fff;background:#211838}.ky-off b{font-size:15px}.ky-off span{font-size:12px;color:#d5cbe7;line-height:1.8}.kx-mc:has(.ky-modal){width:min(600px,calc(100vw - 24px));max-width:600px;padding:18px;box-sizing:border-box}.ky-modal .ky-frame{direction:ltr}
+</style>
+<style>#kyStudent .ky-sthead>div{flex:1;min-width:0}#kyStudent .ky-refresh{font:800 12px inherit;border-radius:12px;border:1px solid #ffffff30;background:#ffffff16;color:white;padding:9px 12px;min-height:40px}#kyStudent .ky-empty{margin:0;padding:12px;border-radius:14px;background:#ffffff0c;font-size:12px;color:#e6dcff;line-height:1.9}</style><style>.ky-thumb{position:relative;display:block;overflow:hidden;background:#17102d;aspect-ratio:16/9;flex:none;border-radius:12px}.ky-thumb-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#d9c7ff;background:linear-gradient(135deg,#37245c,#211436)}.ky-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.ky-row-image{width:150px}.ky-poster{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:#17102d;cursor:pointer;font-family:inherit}.ky-poster-image{position:absolute;inset:0;width:100%;height:100%;border-radius:0}.ky-poster-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;background:#17102de6;color:white;border-radius:999px;padding:12px 18px;font-size:14px;font-weight:900;white-space:nowrap}.ky-external{display:inline-block;padding:9px 13px;border-radius:12px;background:#9f83ff;color:#17102d;font-size:12px;font-weight:900;text-decoration:none}.ky-frame:has(.ky-external){aspect-ratio:auto;min-height:230px}.ky-off span{max-width:100%}@media(max-width:370px){.ky-row-image{width:118px}}</style><style id="kx-yt40-css">
+#kyTeacher .ky-qed{display:flex;flex-direction:column;gap:8px;border-top:1px dashed #ffffff26;padding-top:12px}
+#kyTeacher .ky-qh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#kyTeacher .ky-qh b{font-size:13.5px}#kyTeacher .ky-qh small{font-size:11.5px;color:var(--muted,#bcb4db)}
+#kyTeacher .ky-ta{min-height:96px;padding:10px 12px;line-height:1.9;resize:vertical;font-family:inherit}
+#kyTeacher .ky-qcard{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:15px;background:#ffffff0b;border:1px solid #ffffff1f}
+#kyTeacher .ky-qrow{display:flex;align-items:center;gap:8px}
+#kyTeacher .ky-qrow .inp{flex:1;min-width:0}
+#kyTeacher .ky-opts{display:flex;flex-direction:column;gap:6px}
+#kyTeacher .ky-opt{display:flex;align-items:center;gap:8px}
+#kyTeacher .ky-opt input[type=radio]{width:18px;height:18px;flex:none;accent-color:#8b7cf6}
+#kyTeacher .ky-opt .inp{flex:1;min-width:0}
+.ky-study{display:flex;flex-direction:column;gap:10px}
+.ky-expl{padding:12px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1f}
+.ky-expl-h b{font-size:13.5px;font-weight:900;color:#fff}
+.ky-expl p{margin:6px 0 0;font-size:13px;line-height:2;color:#e6dcff;white-space:pre-wrap;overflow-wrap:anywhere}
+.ky-quiz{padding:12px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1f;display:flex;flex-direction:column;gap:9px}
+.ky-quiz-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ky-quiz-h b{font-size:14px;color:#fff}.ky-quiz-h small{font-size:11.5px;color:#bcb4db}
+.ky-qtop{display:flex;justify-content:space-between;font-size:11.5px;color:#bcb4db;font-weight:800}
+.ky-qq{margin:0;font-size:14px;line-height:1.9;color:#fff;font-weight:800}
+.ky-oa{display:flex;flex-direction:column;gap:7px}
+.ky-ob{min-height:44px;text-align:right;padding:10px 12px;border-radius:13px;border:1px solid #ffffff2e;background:#ffffff12;color:#fff;font:800 13.5px inherit;line-height:1.7}
+.ky-ob.ok{border-color:#5be3ab;background:#5be3ab22;color:#dcfff1}
+.ky-ob.bad{border-color:#ff6b81;background:#ff6b8122;color:#ffd9de}
+.ky-ob[disabled]{opacity:1}
+.ky-fb{font-size:12.5px;font-weight:800;line-height:1.8;padding:9px 11px;border-radius:12px}
+.ky-fb.ok{background:#5be3ab1f;color:#9ff2cd}.ky-fb.bad{background:#ff6b811f;color:#ffc2cb}
+.ky-btn{min-height:44px;border-radius:999px;border:0;background:#8b7cf6;color:#17102d;font:900 13.5px inherit}
+.ky-res{display:flex;flex-direction:column;gap:8px}
+.ky-res b{font-size:15px;color:#fff;text-align:center}.ky-res small{font-size:12px;color:#cfc9f5;text-align:center}
+.ky-res-bar{height:8px;border-radius:999px;background:#ffffff1f;overflow:hidden;display:block}
+.ky-res-bar i{display:block;height:100%;background:linear-gradient(90deg,#5be3ab,#8b7cf6)}
+</style><style id="kx-yt40-css">
+/* ---- polish38: student video sheet ---- */
+.kx-mc:has(.ky-modal){width:min(600px,calc(100vw - 16px));max-width:600px;padding:0;overflow:hidden;border-radius:24px}
+.kx-mc:has(.ky-modal) .kx-mx{width:34px;height:34px;top:14px;left:12px;background:#ffffff14;border:1px solid #ffffff2b;color:#fff;z-index:4;backdrop-filter:blur(8px);font-size:17px;line-height:1}
+.ky-modal{display:flex;flex-direction:column;gap:0;padding:0;max-height:92vh;overflow:auto;overscroll-behavior:contain}
+.ky-mhead{display:flex;flex-direction:column;gap:7px;padding:18px 18px 14px}
+.ky-mkick{font-size:11.5px;font-weight:800;color:#ffa2b2;letter-spacing:.2px}
+.ky-modal .ky-mtitle{margin:0;padding:0;font-size:18px;line-height:1.55;font-weight:900;color:#fff;overflow-wrap:anywhere}
+.ky-hero{padding:0}
+.ky-hero .ky-frame{border-radius:0;box-shadow:0 14px 30px #0000004d}
+.ky-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(62% 62% at 50% 50%,#17102d55 0%,#17102d22 58%,#17102d73 100%)}
+.ky-playbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#ffffff26;border:1px solid #ffffff66;color:#fff;box-shadow:0 12px 28px #00000070;backdrop-filter:blur(8px)}
+.ky-playbtn svg{width:26px;height:26px;margin-left:3px}
+.ky-body{display:flex;flex-direction:column;gap:16px;padding:14px 16px 20px}
+.ky-vidnote{margin:0;font-size:11.5px;line-height:1.7;color:#a99fd0;text-align:center}
+.ky-study{display:flex;flex-direction:column;gap:18px}
+.ky-expl{padding:0;background:none;border:0;border-radius:0}
+.ky-lab{display:inline-block;font-size:11px;font-weight:900;color:#cfc4ff;background:#8b7cf61f;border:1px solid #8b7cf64d;border-radius:999px;padding:4px 11px;margin-bottom:9px}
+.ky-expl p{margin:0;font-size:14px;line-height:2.05;color:#e9e3ff;white-space:pre-wrap;overflow-wrap:anywhere}
+.ky-quiz{padding:0;background:none;border:0;border-radius:0;display:flex;flex-direction:column;gap:11px}
+.ky-qhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ky-qhead b{font-size:15px;font-weight:900;color:#fff}
+.ky-chip{font-size:11.5px;font-weight:900;color:#17102d;background:#8b7cf6;border-radius:999px;padding:4px 11px;white-space:nowrap}
+.ky-prog{height:6px;border-radius:999px;background:#ffffff1f;overflow:hidden}
+.ky-prog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8b7cf6,#5be3ab);transition:width .25s ease}
+.ky-qmeta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;font-weight:800;color:#a99fd0}
+.ky-qq{margin:2px 0 0;font-size:16px;line-height:1.75;font-weight:900;color:#fff}
+.ky-oa{display:flex;flex-direction:column;gap:9px}
+.ky-ob{display:flex;align-items:center;gap:11px;width:100%;min-height:54px;text-align:right;padding:9px 12px;border-radius:14px;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;font:800 14px inherit;line-height:1.6;cursor:pointer;transition:border-color .15s,background .15s}
+.ky-badge{width:26px;height:26px;flex:none;border-radius:9px;display:grid;place-items:center;background:#8b7cf626;border:1px solid #8b7cf640;color:#ded6ff;font-size:12px;font-weight:900}
+.ky-ot{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.ky-mark{width:16px;flex:none;text-align:center;font-size:15px;font-weight:900}
+.ky-ob.ok{border-color:#5be3ab;background:#5be3ab1f;color:#e7fff6}
+.ky-ob.ok .ky-badge{background:#5be3ab;color:#0d2b20}
+.ky-ob.ok .ky-mark{color:#5be3ab}
+.ky-ob.bad{border-color:#ff6b81;background:#ff6b811f;color:#ffe4e8}
+.ky-ob.bad .ky-badge{background:#ff6b81;color:#2b0d13}
+.ky-ob.bad .ky-mark{color:#ff8fa0}
+.ky-ob[disabled]{opacity:1;cursor:default}
+.ky-fb{font-size:12.5px;font-weight:800;line-height:1.75;padding:10px 12px;border-radius:12px}
+.ky-fb.ok{background:#5be3ab1f;color:#9ff2cd}
+.ky-fb.bad{background:#ff6b811f;color:#ffc2cb}
+.ky-btn{min-height:48px;border-radius:14px;border:0;background:#8b7cf6;color:#17102d;font:900 14px inherit;cursor:pointer}
+.ky-res{display:flex;flex-direction:column;gap:11px;padding:18px 14px 14px;border-radius:18px;background:#ffffff0a;border:1px solid #ffffff1f}
+.ky-res b{font-size:21px;font-weight:900;color:#fff;text-align:center;line-height:1.4}
+.ky-res small{font-size:12.5px;color:#cfc9f5;text-align:center}
+.ky-res-bar{height:8px;border-radius:999px;background:#ffffff1f;overflow:hidden;display:block}
+.ky-res-bar i{display:block;height:100%;background:linear-gradient(90deg,#5be3ab,#8b7cf6)}
+@media(max-width:370px){.ky-mtitle{font-size:17px}.ky-qq{font-size:15px}.ky-ob{min-height:50px}}
+.ky-srcnote{margin:0;padding:9px 11px;border-radius:12px;font-size:12px;font-weight:800;line-height:1.7;text-align:right;color:#ffe0b0;background:#ffb84d17;border:1px solid #ffb84d3d}
+</style>
+<style id="kx-calm41">
+/* Pet screen calm: no behaviour or look change. Keeps scroll chaining and compositing from moving the page. */
+html,body{overscroll-behavior:none}
+#view .screen{overscroll-behavior-y:contain}
+.pscene{contain:layout paint;isolation:isolate}
+.pscene .lb-far,.pscene .lb-mid,.pscene .lb-near,.pscene .lb-floor,.pscene .lb-rug,.pscene .lb-curt,.pscene .lb-cl{will-change:transform;backface-visibility:hidden}
+.pscene .lb-beam,.pscene .lb-glow,.pscene .lb-warm{will-change:opacity}
+.pscene canvas.p3-cv{transform:translateZ(0);backface-visibility:hidden}
+@media (prefers-reduced-motion:reduce){.pscene .lb-d,.pscene .lb-cl,.pscene .lb-curt{animation:none!important}}
 </style>
