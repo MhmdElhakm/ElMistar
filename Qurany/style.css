@@ -2339,6 +2339,13 @@ body.surahs-index .d-title {
   padding: 3px;
 }
 .d-top-toolbar > .seg button {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   min-width: 0;
   min-height: 36px;
   padding: 6px 2px;
@@ -2360,11 +2367,13 @@ body.surahs-index .d-title {
 }
 #settingsBackupHost .profile-backup {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--green) 18%, var(--line));
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--green) 7%, var(--panel)), var(--card));
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.05);
 }
 #settingsBackupHost .profile-backup-heading {
   display: flex;
@@ -2374,51 +2383,55 @@ body.surahs-index .d-title {
 #settingsBackupHost .profile-backup-heading > span {
   display: grid;
   place-items: center;
-  width: 37px;
-  height: 37px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--green) 10%, var(--panel));
-  font-size: 19px;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--green) 18%, var(--panel)), color-mix(in srgb, var(--green) 7%, var(--panel)));
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 12%, transparent);
 }
 #settingsBackupHost .profile-backup-heading strong,
 #settingsBackupHost .profile-backup-heading small {
   display: block;
 }
 #settingsBackupHost .profile-backup-heading strong {
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 #settingsBackupHost .profile-backup-heading small {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 10.5px;
 }
 #settingsBackupHost .profile-backup > p {
   margin: 0;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.65;
+  font-size: 11px;
+  line-height: 1.7;
 }
 #settingsBackupHost .profile-backup-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 9px;
 }
 #settingsBackupHost .profile-backup-actions button,
 #settingsBackupHost .profile-import-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 8px;
-  border-radius: 10px;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 7px;
+  border-radius: 12px;
   font: inherit;
-  font-size: 10px;
-  font-weight: 900;
+  font-size: 11px;
+  font-weight: 800;
   cursor: pointer;
 }
 #settingsBackupHost .profile-import-button {
   border: 1px solid color-mix(in srgb, var(--green) 28%, var(--line));
-  background: color-mix(in srgb, var(--green) 7%, var(--panel));
+  background: var(--panel);
   color: var(--green);
 }
 #settingsBackupHost .profile-import-button input {
@@ -2837,6 +2850,15 @@ body.surahs-index .d-title {
   background: var(--panel);
 }
 
+.d-actions.home-display-actions {
+  width: auto;
+  margin: 0 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-sizing: border-box;
+}
+
 .drawer-credit {
   flex: none;
   padding: 7px 10px calc(env(safe-area-inset-bottom, 0px) + 8px);
@@ -3093,11 +3115,11 @@ body.surahs-index .d-title {
 
 .integrated-services {
   margin: 10px 10px 8px;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--green) 18%, var(--line));
-  border-radius: 17px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--green) 7%, var(--panel)), var(--panel));
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .integrated-services-head {
   display: flex;
@@ -4143,10 +4165,11 @@ body.surahs-index #sectionsContent {
   font-weight: 800;
 }
 .worship-azkar-text {
+  font-family: Arial, "Arial Bold", sans-serif;
   color: var(--ink);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 2;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.9;
   text-align: right;
 }
 .worship-azkar-benefit {
@@ -6054,14 +6077,6 @@ body.hmode .page-view[data-side] .badge { direction: rtl; }
 .wp.dragging { box-shadow: 0 20px 50px rgba(0, 0, 0, .38); user-select: none; -webkit-user-select: none; }
 .wp.free::before { display: none; }
 
-/* ===== شكل أيقونة التطبيق ===== */
-.icon-style{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.icon-style-label{font-size:.85rem;opacity:.8;margin-inline-end:auto}
-.icon-style-opt{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:12px;border:2px solid rgba(128,128,128,.35);background:transparent;color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
-.icon-style-opt img{width:30px;height:30px;border-radius:8px;display:block}
-.icon-style-opt[aria-checked="true"]{border-color:#0a9a45;box-shadow:0 0 0 2px rgba(10,154,69,.25)}
-.icon-style-note{font-size:.75rem;opacity:.65;margin-top:6px}
-
 /* ===== تخصيص المصحف (قسم مطوي) ===== */
 .customize-card > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;margin:0}
 .customize-card > summary::-webkit-details-marker{display:none}
@@ -6163,8 +6178,32 @@ body.open .drawer { transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), 
 #verseSearchResults .sname.q:not(.q-plain){font-size:21px}
 #verseSearchResults .search-results-info{color:var(--muted,#8f806d);font-weight:700}
 
-/* القائمة الجانبية: ثلثا عرض الشاشة */
-.drawer { width: clamp(280px, 66.667vw, 520px) !important; max-width: 100vw; }
+/* عرض القائمة الجانبية حسب اتجاه الشاشة وحجم الجهاز */
+.drawer {
+  width: clamp(320px, 30vw, 480px) !important;
+  max-width: 100vw;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .drawer {
+    width: 85vw !important;
+    max-width: 85vw;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 600px) {
+  .drawer {
+    width: 45vw !important;
+    max-width: 45vw;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1024px) {
+  .drawer {
+    width: clamp(320px, 42vw, 480px) !important;
+    max-width: 45vw;
+  }
+}
 
 /* تناسق بطاقات القائمة الجانبية: نفس الهوامش والزوايا والظل والمسافات */
 #paneSettings .integrated-services,
@@ -6174,7 +6213,6 @@ body.open .drawer { transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), 
   border-radius: 16px !important;
 }
 #paneSettings .integrated-services { margin-top: 10px !important; }
-#paneSettings .integrated-services,
 #paneSettings .settings-card {
   padding: 12px !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.055) !important;
@@ -6192,3 +6230,10 @@ body.open .drawer { transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), 
 
 /* إخفاء عنوان «الرئيسية» أعلى القائمة */
 .drawer:has(#paneSettings:not([hidden])) .d-title { display: none !important; }
+
+/* إخفاء عناوين أقسام المسبحة والأذكار والإعدادات مع إبقاء وظائفها */
+.drawer .d-title,
+.worship-switch {
+  display: none !important;
+}
+

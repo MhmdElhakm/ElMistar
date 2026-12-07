@@ -943,13 +943,28 @@
         ${storageError ? `<div class="error" role="alert">${esc(storageError)}</div>` : ''}`;
     const backupCardHtml = `
         <section class="profile-backup" aria-label="حفظ واستعادة بيانات التطبيق">
-          <div class="profile-backup-heading"><span aria-hidden="true">📦</span><div><strong>بياناتك ونسختك الاحتياطية</strong><small>احفظ تقدمك وانقله إلى جهاز آخر</small></div></div>
-          <p>تشمل النسخة المهام والإعدادات والتقدم المحفوظ. أما ملفات الموقع فتُخزّن تلقائيًا داخل التطبيق لتعمل دون إنترنت.</p>
-          <div class="profile-backup-actions">
-            <button type="button" class="primary" data-action="export-app-data">حفظ نسخة على الجهاز</button>
-            <label class="profile-import-button">استعادة نسخة<input type="file" accept=".json,application/json" data-app-backup-file></label>
+          <div class="profile-backup-heading">
+            <span aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
+                <path d="M5 20h14"/>
+              </svg>
+            </span>
+            <div><strong>بياناتك ونسختك الاحتياطية</strong><small>احفظ تقدمك وانقله إلى جهاز آخر</small></div>
           </div>
-          <small class="profile-backup-note">سيُنزّل ملف باسم El Huda إلى مجلد التنزيلات. الاستعادة تستبدل بيانات التطبيق الحالية.</small>
+          <p>احفظ المهام والإعدادات والتقدم المحفوظ في ملف آمن، أو استعد نسخة من جهاز آخر.</p>
+          <div class="profile-backup-actions">
+            <button type="button" class="primary" data-action="export-app-data">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 20h14"/></svg>
+              حفظ نسخة
+            </button>
+            <label class="profile-import-button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9m0 0-4 4m4-4 4 4"/><path d="M5 4h14"/></svg>
+              استعادة نسخة
+              <input type="file" accept=".json,application/json" data-app-backup-file>
+            </label>
+          </div>
+          <small class="profile-backup-note">الاستعادة تستبدل بيانات التطبيق الحالية على هذا الجهاز.</small>
         </section>`;
     root.innerHTML = `
         <style>
@@ -6783,6 +6798,7 @@
   var homeTasmeeSection = paneSettings.querySelector('#tasmeeSection');
   var homeRecitationPanel = paneSettings.querySelector('.recitation-panel');
   var homeAutoScrollPanel = paneSettings.querySelector('[aria-label="التمرير التلقائي"]');
+  var homeDisplayActions = paneSettings.querySelector('.d-actions');
   paneTasks.appendChild(paneSettings.querySelector('.settings'));
   paneTasks.appendChild($('settingsBackupHost'));
 
@@ -6928,6 +6944,7 @@
     var homeTasksAnchor = $('homeTasksSection');
     if (homeTasksAnchor && homeTasksAnchor.parentNode === paneSettings) paneSettings.insertBefore(homeAutoScrollPanel, homeTasksAnchor);
     else paneSettings.appendChild(homeAutoScrollPanel);
+    if (homeDisplayActions) paneSettings.insertBefore(homeDisplayActions, homeAutoScrollPanel);
   }
   if (homeTasmeeSection) document.body.appendChild(homeTasmeeSection);
   if (homeRecitationPanel) paneSettings.appendChild(homeRecitationPanel);
@@ -7406,27 +7423,9 @@
         ';--tajweed-light-palette:--tjl' + pageFont[1] + ';--tajweed-dark-palette:--tjd' + pageFont[1];
     var glyphMarkup =
       '<span class="' + glyphClasses + '" style="' + glyphStyle + '">' + esc(glyph) + '</span>';
-    function briefTafsir(t) {
-      /* مختصر الآية: أول عبارة من نص الميسر (نحو 100 حرف) تنتهي عند فاصلة أو نقطة، دون قطع داخل ﴿ ﴾ */
-      var depth = 0;
-      for (var i = 0; i < t.length; i++) {
-        var ch = t.charAt(i);
-        if (ch === '﴿') depth++;
-        else if (ch === '﴾') depth = Math.max(0, depth - 1);
-        else if (depth === 0 && i >= 95 && (ch === '،' || ch === '.' || ch === '؛')) {
-          if (t.length - i < 45) return t;
-          var cut = t.slice(0, i).replace(/[\s،؛.]+$/, '');
-          return cut + (ch === '.' ? '.' : '…');
-        }
-      }
-      return t;
-    }
     function tafsirBlocks(tf) {
       var msg = meaningLoadFailed ? 'تعذر تحميل التفسير المحلي.' : MU ? 'لا يتوفر تفسير لهذه الآية.' : 'جارٍ تحميل التفسير المحلي…';
       return (
-        '<details class="wp-v"><summary>التفسير المختصر للآية</summary><div class="wp-v-content">' +
-        (tf ? esc(briefTafsir(tf)) : msg) +
-        '</div></details>' +
         '<details class="wp-v"><summary>التفسير الميسر</summary><div class="wp-v-content">' +
         (tf ? esc(tf) : msg) +
         '</div></details>'
@@ -11666,7 +11665,7 @@
       'اضغط مطولًا (نحو نصف ثانية) على أي كلمة لتفتح نافذتها: الكلمة بخط المصحف ومعناها، والتفسير، وتظليل الكلمة، والتسميع، وتشغيل الآيات.',
       'الضغط المطول على رقم الآية يفتح نافذة الآية بعلاماتها (إضافة علامة وتحريرها).' ] },
     { i: '📚', t: 'عرض التفسير ومعاني الكلمات', s: 'نافذة الكلمة', p: [
-      'يظهر معنى الكلمة من المصدر الذي تختاره في الإعدادات، وتحته «التفسير المختصر للآية» ثم «التفسير الميسر» تضغط على أيٍّ منهما لتفتحه.',
+      'يظهر معنى الكلمة من المصدر الذي تختاره في الإعدادات، وتحته «التفسير الميسر» واضغط عليه لتوسيع التفسير.',
       'اختر لون التظليل لتمييز الكلمة أو الآية، وأعد الضغط على اللون لإزالته.' ] },
     { i: '🎧', t: 'تشغيل الآيات واختيار القارئ', s: 'نافذة الكلمة ← تشغيل الآيات', p: [
       'اختر القارئ من قائمة واسعة، ويُخفى منها تلقائيًا أي قارئ لا يعمل ملفه الصوتي.',
@@ -11869,8 +11868,8 @@
     { sel: ['#tabWorship'], drawer: 'tabWorship', i: '📿', t: 'الأذكار والمسبحة', x: 'مسبحة إلكترونية وأذكار الصباح والمساء وأذكار اليوم والليلة، ويُحفظ تقدمك تلقائيًا.' },
     { sel: ['#tabTasks'], drawer: 'tabTasks', i: '⚙️', t: 'تبويب الإعدادات', x: 'كل ما يخص تخصيص التطبيق: المظهر والألوان والتمرير والتفسير والصوت والنسخ الاحتياطي. نشرحها واحدة واحدة.' },
     { sel: ['.install-app-card'], drawer: 'tabTasks', i: '📲', t: 'تطبيق ويب', x: 'ثبّت المصحف على شاشتك الرئيسية ليعمل كتطبيق مستقل وبسرعة أكبر، ويعمل أغلبه دون إنترنت بعد التحميل الأول.' },
-    { sel: ['#bScreen'], drawer: 'tabTasks', i: '⛶', t: 'ملء الشاشة', x: 'يعرض المصحف بملء الشاشة دون أشرطة المتصفح لقراءة أكثر تركيزًا.' },
-    { sel: ['#bTheme'], drawer: 'tabTasks', i: '🌙', t: 'الوضع الليلي', x: 'يبدّل بين المظهر الفاتح والداكن لراحة العين، خاصة في الليل.' },
+    { sel: ['#bScreen'], drawer: 'tabSettings', i: '⛶', t: 'ملء الشاشة', x: 'يعرض المصحف بملء الشاشة دون أشرطة المتصفح لقراءة أكثر تركيزًا.' },
+    { sel: ['#bTheme'], drawer: 'tabSettings', i: '🌙', t: 'الوضع الليلي', x: 'يبدّل بين المظهر الفاتح والداكن لراحة العين، خاصة في الليل.' },
     { sel: ['^#tajweedModeLabel'], drawer: 'tabTasks', i: '🌈', t: 'ألوان التجويد', x: '«المصحف الملوّن» يلوّن أحكام التجويد (المدود والإخفاء والإدغام والقلقلة)، و«العادي» يعيد الخط الأسود.' },
     { sel: ['#mushafColorCard'], drawer: 'tabTasks', i: '🎨', t: 'ألوان المصحف', x: 'اختر لون الصفحة والزخارف (كلاسيكي، أزرق، أخضر، بني، رمادي)، ويتغير معه شكل القائمة الجانبية أيضًا.' },
     { sel: ['^#gharibBookSelect'], drawer: 'tabTasks', i: '📖', t: 'مصدر معاني الكلمات', x: 'اختر الكتاب الذي تُعرض منه معاني الكلمات الغريبة عند الضغط المطول على الكلمة.' },
@@ -11884,7 +11883,7 @@
     { sel: ['#settingsBackupHost'], drawer: 'tabTasks', i: '💾', t: 'بياناتك ونسختك الاحتياطية', x: 'احفظ المهام والعلامات والإعدادات في ملف، واستعدها على جهاز آخر.' },
     { sel: [], press: 1, wordTarget: 1, i: '👆', t: 'الضغط المطول على الكلمة', x: 'اضغط مطولًا (نحو نصف ثانية) على أي كلمة في المصحف لتفتح نافذتها. وإن ضغطت مطولًا على رقم الآية فتحت نافذة الآية بعلاماتها.' },
     { sel: ['#wp'], popup: 1, i: '📝', t: 'نافذة الكلمة', x: 'هذه نافذة الكلمة: تعرض الكلمة بخط المصحف ومعناها من المصدر الذي اخترته، وتجمع كل أدوات الآية في مكان واحد.' },
-    { sel: ['#wp details.wp-v'], popup: 1, openTafsir: 1, i: '📚', t: 'عرض التفسير', x: 'اضغط «التفسير المختصر للآية» لتفتحه وتقرأ تفسيرًا موجزًا للآية التي فيها الكلمة، واضغط مرة أخرى لإغلاقه.' },
+    { sel: ['#wp details.wp-v'], popup: 1, openTafsir: 1, i: '📚', t: 'عرض التفسير الميسر', x: 'اضغط «التفسير الميسر» لتفتحه وتقرأ تفسير الآية، واضغط مرة أخرى لإغلاقه.' },
     { sel: ['#wp .wp-mark'], popup: 1, i: '🖍️', t: 'تظليل الكلمة', x: 'اختر لونًا لتظليل الكلمة أو الآية وتمييزها، واضغط اللون نفسه مرة أخرى لإزالة التظليل.' },
     { sel: ['#wp .wp-recitation-tasmee'], popup: 1, i: '🎙️', t: 'التسميع', x: 'يفتح نافذة التسميع: اختر السورة والآيات ثم ابدأ واقرأ بصوتك دون النظر؛ يتعرف التطبيق على ما تقرؤه، ويظلل الخطأ بالأحمر. يحتاج إذن الميكروفون.' },
     { sel: [], popup: 1, demo: "talqeen", i: '💡', t: 'التلقين', x: 'إن تعثّرت أثناء التسميع فاضغط زر «التلقين» ليظهر لك التطبيق الكلمة المظللة ويقرؤها لك، ثم تتابع القراءة من حيث توقفت. وتُحسب الكلمات الملقَّنة في تقرير دقتك بنهاية التسميع.' },
@@ -12141,7 +12140,7 @@
       cz.id = 'customizeCard';
       cz.innerHTML = '<summary class="settings-card-head"><span aria-hidden="true">🎨</span><span>تخصيص المصحف</span><span class="cz-chev" aria-hidden="true">‹</span></summary><div class="cz-body"></div>';
       var czBody = cz.querySelector('.cz-body');
-      ['mushafColorCard', 'iconStyleCard'].forEach(function (id) {
+      ['mushafColorCard'].forEach(function (id) {
         var n = document.getElementById(id);
         if (n) czBody.appendChild(n);
       });
@@ -12285,49 +12284,6 @@
     show: function () {},
     toggle: function () { return false; }
   };
-})();
-
-/* ===== شكل أيقونة التطبيق (أخضر / أسود) ===== */
-(function () {
-  var KEY = 'mq.iconStyle';
-  function get() { try { return localStorage.getItem(KEY) === 'black' ? 'black' : 'green'; } catch (e) { return 'green'; } }
-  var blobUrl = '';
-  function apply(style) {
-    var abs = function (f) { return new URL('./' + f, location.href).href; };
-    var f192 = 'icon-' + style + '-192.png', f512 = 'icon-' + style + '-512.png', fm = 'icon-' + style + '-maskable.png';
-    document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function (l) { l.href = abs(f512); });
-    var img = document.querySelector('.quran-loading-brand img');
-    if (img) img.src = abs(f512);
-    var link = document.querySelector('link[rel="manifest"]');
-    if (link) {
-      fetch('./manifest.webmanifest', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (m) {
-        m.start_url = new URL(m.start_url || './', location.href).href;
-        m.scope = new URL(m.scope || './', location.href).href;
-        if (m.id) m.id = new URL(m.id, location.href).href;
-        m.icons = [
-          { src: abs(f192), sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: abs(f512), sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: abs(fm), sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-        ];
-        var u = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
-        link.href = u;
-        if (blobUrl) URL.revokeObjectURL(blobUrl);
-        blobUrl = u;
-      }).catch(function () {});
-    }
-    document.querySelectorAll('.icon-style-opt').forEach(function (b) {
-      b.setAttribute('aria-checked', b.getAttribute('data-icon-style') === style ? 'true' : 'false');
-    });
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.icon-style-opt');
-    if (!b) return;
-    var s = b.getAttribute('data-icon-style');
-    try { localStorage.setItem(KEY, s); } catch (x) {}
-    apply(s);
-    try { var tm = s === 'black' ? 'تم اختيار الأيقونة السوداء' : 'تم اختيار الأيقونة الخضراء'; (window.MushafRuntime && window.MushafRuntime.toast) ? window.MushafRuntime.toast(tm) : toast(tm); } catch (x) {}
-  });
-  if (get() === 'black') apply('black'); else apply('green');
 })();
 
 /* ===== تسجيل الدخول بالاسم ورقم الهاتف (بدون تحقق) + حفظ التقدم في Firestore ===== */
