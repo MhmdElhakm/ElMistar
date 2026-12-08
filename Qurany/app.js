@@ -2591,6 +2591,7 @@
             if (view.isConnected) renderFallbackText(view, p);
           });
       });
+    return renderQueue;
   }
 
   function clearTasmeeMistake(verseId, position) {
@@ -2612,7 +2613,8 @@
   }
 
   function renderInitialPage(p) {
-    var firstOpen = !store('mq.pagesPreparedV2');
+    var firstOpen = !store('mq.pagesPreparedV2'),
+      initialRender;
     pageList.innerHTML = '';
     if (firstOpen) {
       /* Render the visible page first and keep the rest lazy; render() uses
@@ -2623,11 +2625,12 @@
       sheet = activeView.querySelector('.sheet');
       cur = p;
       store('mq.page', String(p));
-      render(activeView, p);
+      initialRender = render(activeView, p);
       appendNextPage();
       renderQueue.then(function () {
         store('mq.pagesPreparedV2', '1');
       });
+      return initialRender;
     } else {
       activeView = createPageView(p);
       pageList.appendChild(activeView);
@@ -2635,8 +2638,9 @@
       sheet = activeView.querySelector('.sheet');
       cur = p;
       store('mq.page', String(p));
-      render(activeView, p);
+      initialRender = render(activeView, p);
       appendNextPage();
+      return initialRender;
     }
   }
 
@@ -6023,55 +6027,6 @@
     save('mq.gharibBook', gharibBookId);
     if (refreshActiveWordMeaning) refreshActiveWordMeaning();
   });
-  var bScreen = $('bScreen');
-  function syncScreenButton() {
-    var active = !!document.fullscreenElement;
-    bScreen.setAttribute('aria-pressed', String(active));
-    var label = active ? 'إيقاف ملء الشاشة' : 'ملء الشاشة';
-    bScreen.setAttribute('aria-label', active ? label : 'ملء الشاشة والتدوير أفقيًا');
-    bScreen.title = active ? label : 'ملء الشاشة والتدوير أفقيًا';
-    $('screenLabel').textContent = label;
-  }
-  bScreen.addEventListener('click', function () {
-    if (document.fullscreenElement) {
-      var currentOrientation = window.screen && window.screen.orientation;
-      if (currentOrientation && typeof currentOrientation.unlock === 'function') currentOrientation.unlock();
-      if (typeof document.exitFullscreen !== 'function') {
-        toast('لا يدعم هذا المتصفح الخروج من وضع ملء الشاشة');
-        return;
-      }
-      document.exitFullscreen().catch(function () {
-        toast('تعذر إيقاف وضع ملء الشاشة');
-      });
-      return;
-    }
-    if (typeof document.documentElement.requestFullscreen !== 'function') {
-      toast('لا يدعم هذا المتصفح وضع ملء الشاشة؛ يمكنك تدوير الجهاز من إعداداته');
-      return;
-    }
-    document.documentElement
-      .requestFullscreen()
-      .then(function () {
-        syncScreenButton();
-        var currentOrientation = window.screen && window.screen.orientation;
-        if (currentOrientation && typeof currentOrientation.lock === 'function') {
-          return currentOrientation
-            .lock('landscape')
-            .then(function () {
-              toast('تم تفعيل العرض الأفقي بملء الشاشة');
-            })
-            .catch(function () {
-              toast('تم تفعيل ملء الشاشة؛ فعّل التدوير من إعدادات الجهاز إذا لم تدر الشاشة');
-            });
-        }
-        toast('تم تفعيل ملء الشاشة؛ أدر الجهاز لتغيير اتجاه العرض');
-      })
-      .catch(function () {
-        toast('تعذر تفعيل ملء الشاشة؛ تحقق من دعم المتصفح');
-      });
-  });
-  document.addEventListener('fullscreenchange', syncScreenButton);
-
   function openV(v) {
     openVerseDrawer(v);
   }
@@ -8051,6 +8006,19 @@
     syncThemeButton();
     toast(next === 'dark' ? 'تم تفعيل الوضع الليلي' : 'تم تفعيل الوضع النهاري');
   });
+  var bScreen = $('bScreen'),
+    screenLabel = $('screenLabel');
+  function syncScreenButton() {
+    var active = document.documentElement.classList.contains('app-screen-expanded');
+    bScreen.setAttribute('aria-pressed', String(active));
+    bScreen.setAttribute('aria-label', active ? 'إلغاء تكبير عرض المصحف' : 'تكبير عرض المصحف داخل الصفحة');
+    screenLabel.textContent = active ? 'إلغاء التكبير' : 'ملء الشاشة';
+  }
+  bScreen.addEventListener('click', function () {
+    document.documentElement.classList.toggle('app-screen-expanded');
+    syncScreenButton();
+  });
+  syncScreenButton();
   var mk = store('mq.mushafTheme');
   if (/^(blue|green|brown|slate)$/.test(mk || '')) document.documentElement.setAttribute('data-mushaf', mk);
   var th = store('mq.theme');
@@ -8265,26 +8233,31 @@
         return document.fonts.ready;
       });
   }
-  function openQuranWhenReady(assetsReady, suppressNotice) {
+  function openQuranWhenReady(assetsReady, suppressNotice, openImmediately) {
     return Promise.resolve(assetsReady)
       .then(function () {
         updateQuranLoading(1, 'يتم تنزيل النصوص والخطوط المطلوبة…');
-        return preloadAllQuranContent();
+        return openImmediately ? null : preloadAllQuranContent();
       })
       .then(function () {
         updateQuranLoading(55, 'يتم تجهيز صفحات المصحف قبل العرض…');
         quranTextFallbackMode = false;
         document.body.classList.remove('quran-text-fallback');
-        renderInitialPage(cur);
-        return renderQueue;
+        var initialPageRender = renderInitialPage(cur);
+        if (openImmediately && activeView) {
+          renderFallbackText(activeView, cur);
+          revealQuran();
+        }
+        return initialPageRender;
       })
       .then(function () {
-        if (quranTextFallbackMode) {
+        if (!openImmediately && quranTextFallbackMode) {
           throw new Error('تعذر تجهيز خطوط صفحات المصحف كاملة');
         }
         hideQuranTextNotice();
         updateQuranLoading(100, 'اكتمل تجهيز النصوص، مرحبًا بك في المصحف');
-        setTimeout(revealQuran, Math.max(0, 1000 - (Date.now() - quranLoadingStarted)));
+        if (openImmediately) revealQuran();
+        else setTimeout(revealQuran, Math.max(0, 1000 - (Date.now() - quranLoadingStarted)));
         if (!store('mq.hint')) {
           store('mq.hint', '1');
           toast('اسحب لتقليب الصفحات، واضغط على آية لخياراتها');
@@ -8947,13 +8920,7 @@
     adhanScreenTime.textContent = preview ? 'معاينة الأذان' : 'حان الآن وقت صلاة ' + activeAdhanPrayer.name;
     adhanScreen.hidden = false;
     document.body.classList.add('adhan-screen-open');
-    // شاشة كاملة حقيقية وإبقاء الشاشة مضاءة (قد يرفضهما المتصفح دون لمسة المستخدم؛ تبقى الواجهة بملء الشاشة).
-    try {
-      if (adhanScreen.requestFullscreen && !document.fullscreenElement)
-        adhanScreen.requestFullscreen().catch(function () {});
-    } catch (error) {
-      /* غير مدعوم */
-    }
+    // Keep the app's adhan overlay in-page; native fullscreen triggers an unavoidable Android notice.
     try {
       if (navigator.wakeLock)
         navigator.wakeLock.request('screen').then(function (lock) {
@@ -8967,7 +8934,6 @@
   function hideAdhanScreen() {
     if (!adhanScreen) return;
     try {
-      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
       if (adhanWakeLock) adhanWakeLock.release();
     } catch (error) {
       /* تجاهل */
@@ -9012,8 +8978,8 @@
     var title = isAdvance ? 'اقترب موعد صلاة ' + prayer.name : 'حان الآن وقت صلاة ' + prayer.name;
     var options = {
       body: isAdvance ? 'باقي ' + readAlerts().advance + ' دقائق على الصلاة.' : 'حيّ على الصلاة.',
-      icon: './logo.png',
-      badge: './logo.png',
+      icon: './icons/logo.png',
+      badge: './icons/logo.png',
       tag: 'quran-prayer-' + prayer.id + (isAdvance ? '-reminder' : ''),
       renotify: false,
       requireInteraction: !isAdvance,
@@ -9179,7 +9145,7 @@
       ADVANCE_OPTIONS.map(function (o) {
         return '<option value="' + o[0] + '"' + (alerts.advance === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select></div>' +
-      adhanSwitch('data-adhan-fullscreen', alerts.fullscreen, 'شاشة الأذان الكاملة', 'تظهر عند دخول الوقت مع إبقاء الشاشة مضاءة') +
+      adhanSwitch('data-adhan-fullscreen', alerts.fullscreen, 'عرض شاشة الأذان', 'تظهر داخل التطبيق عند دخول الوقت مع إبقاء الشاشة مضاءة') +
       (note === 'unsupported'
         ? ''
         : adhanSwitch('data-adhan-notify', note === 'on', 'إشعارات النظام',
@@ -10484,7 +10450,6 @@
     var a = ['./meanings.json'];
     for (var i = 1; i <= 47; i++) a.push('./fonts/QCF4_Hafs_' + (i < 10 ? '0' : '') + i + '_W.woff2');
     a.push('./fonts/QCF4_QBSML.woff2');
-    a.push('./fonts/ElMistar.ttf');
     return a;
   })();
   /* طلب تخزين دائم: يمنع المتصفح من حذف الخطوط تلقائيًا عند امتلاء مساحة الجهاز. */
@@ -10735,8 +10700,8 @@
   syncInstallButton();
   /* ---- فتح المصحف ----
    * مبدأ مهم: فتح المصحف لا يتوقف على نجاح «نسخة الأوفلاين». حفظ الملفات (run) عملية خلفية
-   * قد تفشل جزئيًا (شبكة ضعيفة، مساحة تخزين) دون أن تمنع القراءة؛ بينما التحقق الفعلي من أن
-   * خطوط المصحف تُحمَّل يتم داخل runtime.openWhenReady. وإن تعذر ذلك يُفتح النص المبسّط. */
+   * قد تفشل جزئيًا (شبكة ضعيفة، مساحة تخزين) دون أن تمنع القراءة؛ ويُحمّل خط الصفحة المفتوحة
+   * عند عرضها، بينما تُحفظ بقية الخطوط في الخلفية. */
   function saveOfflineCopy() {
     return run().catch(function (error) {
       console.warn('تعذر حفظ نسخة الأوفلاين كاملة حاليًا؛ ستُستأنف لاحقًا:', error);
@@ -10833,34 +10798,22 @@
     });
   }
 
-  var OPEN_ATTEMPTS = 3;
   function prepareAndOpen() {
-    function attempt(number) {
-      return runtime.openWhenReady(saveOfflineCopy(), true).then(function (ready) {
-        if (ready) return true;
-        if (number >= OPEN_ATTEMPTS) return false;
-        runtime.updateLoading(1, 'تعذّر تجهيز بعض الملفات؛ جارٍ إعادة المحاولة تلقائيًا…');
-        return new Promise(function (resolve) {
-          setTimeout(resolve, number * 1500);
-        }).then(function () {
-          return attempt(number + 1);
-        });
-      });
-    }
     function enterSafeMode(error) {
       if (error) console.error('تعذر تجهيز المصحف الكامل:', error);
       runtime.openTextMode();
       showSafeModeNotice();
     }
-    attempt(1).then(function (ready) {
-      if (!ready) enterSafeMode();
-    }, enterSafeMode);
+    runtime
+      .openWhenReady(null, true)
+      .then(function (ready) {
+        if (!ready) enterSafeMode();
+      }, enterSafeMode)
+      .then(function () {
+        return saveOfflineCopy();
+      });
   }
-  if (document.readyState === 'complete') setTimeout(prepareAndOpen, 400);
-  else
-    window.addEventListener('load', function () {
-      setTimeout(prepareAndOpen, 400);
-    });
+  prepareAndOpen();
 
   /* ==================== دوال التحكم بالتجويد ==================== */
   function updateTajweedUI() {
@@ -11868,7 +11821,6 @@
     { sel: ['#tabWorship'], drawer: 'tabWorship', i: '📿', t: 'الأذكار والمسبحة', x: 'مسبحة إلكترونية وأذكار الصباح والمساء وأذكار اليوم والليلة، ويُحفظ تقدمك تلقائيًا.' },
     { sel: ['#tabTasks'], drawer: 'tabTasks', i: '⚙️', t: 'تبويب الإعدادات', x: 'كل ما يخص تخصيص التطبيق: المظهر والألوان والتمرير والتفسير والصوت والنسخ الاحتياطي. نشرحها واحدة واحدة.' },
     { sel: ['.install-app-card'], drawer: 'tabTasks', i: '📲', t: 'تطبيق ويب', x: 'ثبّت المصحف على شاشتك الرئيسية ليعمل كتطبيق مستقل وبسرعة أكبر، ويعمل أغلبه دون إنترنت بعد التحميل الأول.' },
-    { sel: ['#bScreen'], drawer: 'tabSettings', i: '⛶', t: 'ملء الشاشة', x: 'يعرض المصحف بملء الشاشة دون أشرطة المتصفح لقراءة أكثر تركيزًا.' },
     { sel: ['#bTheme'], drawer: 'tabSettings', i: '🌙', t: 'الوضع الليلي', x: 'يبدّل بين المظهر الفاتح والداكن لراحة العين، خاصة في الليل.' },
     { sel: ['^#tajweedModeLabel'], drawer: 'tabTasks', i: '🌈', t: 'ألوان التجويد', x: '«المصحف الملوّن» يلوّن أحكام التجويد (المدود والإخفاء والإدغام والقلقلة)، و«العادي» يعيد الخط الأسود.' },
     { sel: ['#mushafColorCard'], drawer: 'tabTasks', i: '🎨', t: 'ألوان المصحف', x: 'اختر لون الصفحة والزخارف (كلاسيكي، أزرق، أخضر، بني، رمادي)، ويتغير معه شكل القائمة الجانبية أيضًا.' },
@@ -12133,7 +12085,7 @@
       '<button type="button" class="st-btn" id="guideOpenBtn"><span class="st-dot" style="background: var(--muted)"></span><span>الدليل الكامل</span></button>' +
       '</div>';
     host.appendChild(c);
-    /* تخصيص المصحف: قسم مطوي يضم ألوان المصحف وشكل الأيقونة، أسفل دليل الاستخدام */
+    /* تخصيص المصحف: قسم مطوي يضم ألوان المصحف، أسفل دليل الاستخدام */
     if (!document.getElementById('customizeCard')) {
       var cz = document.createElement('details');
       cz.className = 'settings-card customize-card';
@@ -12195,16 +12147,12 @@
 
 
 /* ======================================================================
- * عرض بملء الشاشة: إخفاء شريط الإشعارات والشريط السفلي ولون شريط الحالة = لون الصفحة
+ * مزامنة لون شريط الحالة مع الثيم
  * ====================================================================== */
 (function () {
   'use strict';
-  var KEY = 'mq.autoFs';
   var root = document.documentElement;
-  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-  /* 1) لون شريط الحالة/المتصفح يطابق خلفية الصفحة الحالية (الفاتح/الليلي/ثيم المصحف) */
   function toHex(c) {
     var m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(c || '');
     if (!m) return '';
@@ -12240,46 +12188,9 @@
   window.addEventListener('load', syncThemeColor);
   syncThemeColor();
 
-  /* 2) ملء الشاشة تلقائيًا عند أول لمسة (يحتاج المتصفح لمسة من المستخدم)؛
-        إن خرج المستخدم منه يدويًا لا نعيده، ويُعاد بزر «ملء الشاشة» في الإعدادات. */
-  var alreadyFull = false;
-  try { alreadyFull = matchMedia('(display-mode: fullscreen)').matches; } catch (e) {}
-  var wasRoot = false, viaToggle = false, pending = 0;
-  document.addEventListener('fullscreenchange', function () {
-    var el = document.fullscreenElement;
-    if (el === root) { wasRoot = true; set(KEY, '1'); }
-    else if (el) wasRoot = false;
-    else { if (wasRoot && !viaToggle) set(KEY, '0'); wasRoot = false; viaToggle = false; }
-  });
-  /* v225: لا دخول تلقائي لملء الشاشة؛ يُفعَّل يدويًا فقط من زر «ملء الشاشة» في الإعدادات */
-  if (false && !alreadyFull && get(KEY) !== '0' && typeof root.requestFullscreen === 'function') {
-    var once = function (e) {
-      if (e && e.target && e.target.closest && e.target.closest('#bScreen,#bMenu')) return;
-      document.removeEventListener('pointerup', once, true);
-      pending = Date.now();
-      if (document.fullscreenElement || get(KEY) === '0') return;
-      try {
-        var r = root.requestFullscreen({ navigationUI: 'hide' });
-        if (r && r.catch) r.catch(function () {});
-      } catch (err) {}
-    };
-    document.addEventListener('pointerup', once, true);
-  }
-
-  /* 3) إظهار/إخفاء شريط الإشعارات وأزرار النظام بلمسة على الصفحة؛ زر الفهرس يعيد الإخفاء ويفتح القائمة الجانبية.
-        يعمل على أجهزة اللمس فقط، ولا يخرج من ملء الشاشة إن كان فرضه manifest قديم (يحتاج إعادة تثبيت). */
-  function fsActive() { return !!document.fullscreenElement; }
-  function canToggle() {
-    if (typeof root.requestFullscreen !== 'function' || typeof document.exitFullscreen !== 'function') return false;
-    try { if (!matchMedia('(pointer: coarse)').matches) return false; } catch (e) { return false; }
-    var dm = false;
-    try { dm = matchMedia('(display-mode: fullscreen)').matches; } catch (e) {}
-    return !(dm && !fsActive());
-  }
   window.QuranSystemBars = {
-    can: canToggle,
-    visible: function () { return !fsActive(); },
-    /* v225: معطّلة عمدًا (لا تبديل تلقائي)؛ ملء الشاشة يدوي فقط */
+    can: function () { return false; },
+    visible: function () { return true; },
     hide: function () {},
     show: function () {},
     toggle: function () { return false; }

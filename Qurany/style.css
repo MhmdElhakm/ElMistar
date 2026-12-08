@@ -1597,6 +1597,17 @@ textarea:focus-visible {
   flex: none;
 }
 
+html.app-screen-expanded,
+html.app-screen-expanded body {
+  min-height: 100dvh;
+}
+
+html.app-screen-expanded .page-view,
+html.app-screen-expanded .page-view.opening {
+  min-height: 100dvh;
+  padding-top: 0;
+}
+
 .page-view.opening .sheet {
   flex: 1;
   min-height: 0;
@@ -2205,21 +2216,13 @@ body.vs .scrim {
   pointer-events: auto;
 }
 
-@font-face {
-  font-family: "ElMistar";
-  src: url(fonts/ElMistar.ttf) format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 /* خط القائمة الجانبية */
 .drawer,
 .drawer button,
 .drawer input,
 .drawer select,
 .drawer textarea {
-  font-family: "ElMistar", "Tajawal", system-ui, sans-serif;
+  font-family: "Tajawal", system-ui, sans-serif;
   font-synthesis: none;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
@@ -2857,6 +2860,11 @@ body.surahs-index .d-title {
   border-radius: 14px;
   background: var(--panel);
   box-sizing: border-box;
+  justify-content: center;
+}
+
+.home-display-actions .d-action {
+  flex: 0 1 calc(50% - 3px);
 }
 
 .drawer-credit {
@@ -2993,10 +3001,6 @@ body.surahs-index .d-title {
   outline-offset: 2px;
 }
 
-#bScreen {
-  flex: 1;
-}
-
 .d-action {
   flex: 1;
   min-width: 0;
@@ -3079,14 +3083,6 @@ body.surahs-index .d-title {
   }
 }
 
-#bScreen svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .seg {
   display: flex;
   border: 1.5px solid var(--line);
@@ -3164,6 +3160,9 @@ body.surahs-index .d-title {
   transition:
     transform 0.16s ease,
     border-color 0.16s ease;
+}
+.teach-service-link {
+  text-decoration: none;
 }
 .integrated-service-card:active {
   transform: scale(0.98);

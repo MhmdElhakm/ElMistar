@@ -7,7 +7,7 @@
 // في الإصدارات السابقة كانت الخطوط في نفس كاش الإصدار، وكل تحديث للـ service worker يحذفها فيحاول
 // التطبيق تنزيلها من جديد، وأي فشل في الشبكة (أو اختلاف اسم الكاش بين الصفحة والـ SW) كان يحجب المصحف.
 // عند التفعيل نُرحِّل الخطوط من الكاش القديم إلى ASSET_CACHE قبل حذفه حتى لا يخسرها من نزّلها سابقًا.
-var SHELL_CACHE = 'quran-shell-v228';
+var SHELL_CACHE = 'quran-shell-v241';
 var ASSET_CACHE = 'quran-assets-v1'; // يجب أن يطابق ASSET_CACHE في app.js
 var LEGACY_PREFIX = 'quran-pro-app-';
 var SHELL_PREFIX = 'quran-shell-';
@@ -16,14 +16,12 @@ var APP_SHELL = [
   './style.css',
   './data.js',
   './app.js',
+  './teach.html',
   './manifest.webmanifest',
-  './logo.png',
-  './icon-green-192.png',
-  './icon-green-512.png',
-  './icon-green-maskable.png',
-  './icon-black-192.png',
-  './icon-black-512.png',
-  './icon-black-maskable.png',
+  './icons/logo.png',
+  './icons/icon-green-192.png',
+  './icons/icon-green-512.png',
+  './icons/icon-green-maskable.png',
   './note.mp3',
   './celebrate.mp3',
   './page-flip.mp3'
