@@ -7988,18 +7988,14 @@
   syncAnnotControls();
   function syncThemeButton() {
     var root = document.documentElement,
-      dark =
-        root.getAttribute('data-theme') === 'dark' ||
-        (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      dark = root.getAttribute('data-theme') === 'dark';
     $('themeLabel').textContent = dark ? 'الوضع النهاري' : 'الوضع الليلي';
     $('bTheme').setAttribute('aria-label', dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي');
     $('bTheme').setAttribute('aria-pressed', String(dark));
   }
   $('bTheme').addEventListener('click', function () {
     var r = document.documentElement,
-      dark =
-        r.getAttribute('data-theme') === 'dark' ||
-        (!r.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      dark = r.getAttribute('data-theme') === 'dark';
     var next = dark ? 'light' : 'dark';
     r.setAttribute('data-theme', next);
     store('mq.theme', next);
@@ -8009,14 +8005,49 @@
   var bScreen = $('bScreen'),
     screenLabel = $('screenLabel');
   function syncScreenButton() {
-    var active = document.documentElement.classList.contains('app-screen-expanded');
+    var active = document.fullscreenElement === document.documentElement;
+    document.documentElement.classList.toggle('app-screen-expanded', active);
     bScreen.setAttribute('aria-pressed', String(active));
-    bScreen.setAttribute('aria-label', active ? 'إلغاء تكبير عرض المصحف' : 'تكبير عرض المصحف داخل الصفحة');
-    screenLabel.textContent = active ? 'إلغاء التكبير' : 'ملء الشاشة';
+    bScreen.setAttribute('aria-label', active ? 'إنهاء ملء الشاشة' : 'ملء الشاشة');
+    screenLabel.textContent = active ? 'إنهاء ملء الشاشة' : 'ملء الشاشة';
   }
-  bScreen.addEventListener('click', function () {
-    document.documentElement.classList.toggle('app-screen-expanded');
+  bScreen.addEventListener('click', async function () {
+    var mobileScreen = window.matchMedia('(max-width: 768px)').matches;
+    if (document.fullscreenElement === document.documentElement) {
+      try {
+        await document.exitFullscreen();
+      } catch (error) {
+        console.error('تعذر إنهاء ملء الشاشة.', error);
+        toast('تعذر إنهاء وضع ملء الشاشة. جرّب زر الرجوع في المتصفح.');
+      }
+      return;
+    }
+    if (!document.documentElement.requestFullscreen) {
+      toast('ملء الشاشة غير مدعوم في هذا المتصفح. ثبّت التطبيق وافتحه من الشاشة الرئيسية.');
+      return;
+    }
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      if (mobileScreen && screen.orientation && screen.orientation.lock) {
+        try {
+          await screen.orientation.lock('landscape');
+        } catch (error) {
+          console.error('تعذر تثبيت الاتجاه الأفقي.', error);
+          toast('تم تفعيل ملء الشاشة، لكن تعذر تدوير الجهاز تلقائيًا. أدر الهاتف للعرض.');
+        }
+      } else if (mobileScreen) {
+        toast('تم تفعيل ملء الشاشة. أدر الهاتف للعرض الأفقي.');
+      }
+    } catch (error) {
+      console.error('تعذر تفعيل ملء الشاشة.', error);
+      toast('تعذر تفعيل ملء الشاشة في هذا المتصفح. جرّب تثبيت التطبيق وفتحه من الشاشة الرئيسية.');
+    }
+  });
+  document.addEventListener('fullscreenchange', function () {
     syncScreenButton();
+    if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) {
+      screen.orientation.unlock();
+    }
   });
   syncScreenButton();
   var mk = store('mq.mushafTheme');
@@ -11831,7 +11862,6 @@
     { sel: ['#flipCard'], drawer: 'tabTasks', i: '📄', t: 'تأثير تقليب الورق', x: 'يفعّل حركة الورقة وهي تنقلب في العرض الأفقي، أو يعطّلها لتنتقل الصفحة مباشرة.' },
     { sel: ['#flipSoundCard'], drawer: 'tabTasks', i: '🔈', t: 'صوت تقليب الورق', x: 'صوت خفيف جدًا عند التقليب، يمكنك إغلاقه بالكامل.' },
     { sel: ['#divineCard'], drawer: 'tabTasks', i: '✨', t: 'تلوين لفظ الجلالة', x: 'يلوّن لفظ «الله» و«رب» بالأحمر داخل المصحف الملوّن لتمييزهما بسهولة.' },
-    { sel: ['#guideCard'], drawer: 'tabTasks', i: '💡', t: 'دليل الاستخدام', x: 'يمكنك العودة إلى هذا الشرح في أي وقت من هنا، مع الدليل الكامل لكل ميزة.' },
     { sel: ['#settingsBackupHost'], drawer: 'tabTasks', i: '💾', t: 'بياناتك ونسختك الاحتياطية', x: 'احفظ المهام والعلامات والإعدادات في ملف، واستعدها على جهاز آخر.' },
     { sel: [], press: 1, wordTarget: 1, i: '👆', t: 'الضغط المطول على الكلمة', x: 'اضغط مطولًا (نحو نصف ثانية) على أي كلمة في المصحف لتفتح نافذتها. وإن ضغطت مطولًا على رقم الآية فتحت نافذة الآية بعلاماتها.' },
     { sel: ['#wp'], popup: 1, i: '📝', t: 'نافذة الكلمة', x: 'هذه نافذة الكلمة: تعرض الكلمة بخط المصحف ومعناها من المصدر الذي اخترته، وتجمع كل أدوات الآية في مكان واحد.' },
@@ -12070,22 +12100,9 @@
 
   window.QuranGuide = { open: open, close: function () { if (spotOpen()) endSpot(); else close(); }, isOpen: function () { return isOpen() || spotOpen(); } };
 
-  /* بطاقة الإعدادات */
-  function mountCard() {
+  function mountSettingsCards() {
     var host = document.getElementById('settingsBody');
-    if (!host || document.getElementById('guideCard')) return;
-    var c = document.createElement('div');
-    c.className = 'settings-card guide-card';
-    c.id = 'guideCard';
-    c.innerHTML =
-      '<div class="settings-card-head"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC_P.bulb + '</svg>' +
-      '<span>دليل الاستخدام:</span><span class="st-val">شرح كل الأقسام</span></div>' +
-      '<div class="settings-toggle-group">' +
-      '<button type="button" class="st-btn" id="guideTourBtn"><span class="st-dot" style="background: #27ae60"></span><span>جولة سريعة</span></button>' +
-      '<button type="button" class="st-btn" id="guideOpenBtn"><span class="st-dot" style="background: var(--muted)"></span><span>الدليل الكامل</span></button>' +
-      '</div>';
-    host.appendChild(c);
-    /* تخصيص المصحف: قسم مطوي يضم ألوان المصحف، أسفل دليل الاستخدام */
+    if (!host) return;
     if (!document.getElementById('customizeCard')) {
       var cz = document.createElement('details');
       cz.className = 'settings-card customize-card';
@@ -12096,7 +12113,7 @@
         var n = document.getElementById(id);
         if (n) czBody.appendChild(n);
       });
-      c.after(cz);
+      host.appendChild(cz);
       /* إعدادات تقليب الصفحات: قسم مطوي أسفل «تخصيص المصحف» */
       var fz = document.createElement('details');
       fz.className = 'settings-card customize-card';
@@ -12118,31 +12135,8 @@
         fz.after(tz);
       }
     }
-    document.getElementById('guideOpenBtn').addEventListener('click', function () { open('full'); });
-    document.getElementById('guideTourBtn').addEventListener('click', function () {
-      if (window.MushafRuntime && window.MushafRuntime.closeDrawer) window.MushafRuntime.closeDrawer();
-      setTimeout(function () { open('tour'); }, 350);
-    });
   }
-  mountCard();
-
-  /* أول فتح للتطبيق */
-  function blocked() {
-    if (document.querySelector('.cel')) return true;
-    var m = document.querySelectorAll('.app-modal');
-    for (var i = 0; i < m.length; i++) if (!m[i].hidden) return true;
-    var a = document.getElementById('adhanScreen');
-    return !!(a && !a.hidden && a.getAttribute('aria-hidden') !== 'true');
-  }
-  if (!seen()) {
-    var tries = 0;
-    var tryShow = function () {
-      if (seen() || isOpen() || spotOpen()) return;
-      if (blocked() && tries++ < 20) return void setTimeout(tryShow, 1500);
-      open('tour');
-    };
-    setTimeout(tryShow, 1800);
-  }
+  mountSettingsCards();
 })();
 
 
