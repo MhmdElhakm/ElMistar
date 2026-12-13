@@ -1468,7 +1468,7 @@ updateCardChip();
    إن كانت من صفه)، والزائر/من بلا صف على آخر نطاق له. يُفتح مستند
    التمارين نفسه وتظهر طبقة التعلّم فوقه فورًا، فبياناتها بيانات المادة. */
 function pollLearn(){
-  var tries=0;
+  var tries=0,called=false;
   (function poll(){
     if(!window.__kxLearnPending)return;
     try{
@@ -1476,7 +1476,7 @@ function pollLearn(){
       var w=fr&&fr.contentWindow;
       var ov=w&&w.document&&w.document.getElementById("kxLearn");
       if(ov&&!ov.hidden){window.__kxLearnPending=null;return}
-      if(w&&w.__kxLearnOpen){
+      if(w&&w.__kxLearnOpen&&!called){called=true;
         try{w.__kxLearnOpen(window.__kxLearnPending)}
         catch(e){window.__kxLearnError=String(e&&e.message||e)}
       }
@@ -13119,6 +13119,7 @@ html body .onl-go{background:linear-gradient(140deg,#fb7185,#e11d48);color:#fff;
 html body .onl-go:active{transform:scale(.97)}
 html body .onl-msg{text-align:center;font-weight:800;color:#b91c1c;min-height:20px;margin:0}
 @media (orientation:landscape){html body .onl-body{flex-direction:row;align-items:stretch;max-width:860px}html body .onl-hero{flex:1.1;display:flex;flex-direction:column;justify-content:center}html body .onl-col{flex:1;justify-content:center}}
+html body .kx-learn-cat .cc{display:none!important}
 </style>
 <script id="kx-swap-cards">
 (function(){
@@ -13176,6 +13177,37 @@ html body .onl-msg{text-align:center;font-weight:800;color:#b91c1c;min-height:20
   function run(){if(q)return;q=true;requestAnimationFrame(function(){q=false;sync()})}
   try{new MutationObserver(run).observe(document.body,{childList:true,subtree:true})}catch(e){}
   setInterval(sync,1500);run();
+})();
+</script>
+
+<script id="kx-fold-cats">
+(function(){
+  function wire(doc){
+    if(!doc||doc.__kxFoldCats)return; doc.__kxFoldCats=1;
+    var st=doc.createElement('style');
+    st.textContent='#soundToggle{display:none!important}'
+      +'.fold{transition:grid-template-rows .45s ease,visibility .45s!important}'
+      +'#catsToggle{transition:opacity .35s,transform .35s}'
+      +'.kx-cat-hidden{display:none!important}';
+    doc.head.appendChild(st);
+    var chosen=false;
+    function catsHead(){var t=doc.getElementById('catsToggle');return t?t.closest('h2')||t:null}
+    function apply(){
+      var head=catsHead(), fold=doc.getElementById('catsFold'),
+          sel=doc.getElementById('selectedCat');
+      [head,fold,sel].forEach(function(el){if(el)el.classList.toggle('kx-cat-hidden',!chosen)});
+    }
+    doc.addEventListener('click',function(e){
+      if(e.target.closest&&e.target.closest('.unit-btn')){chosen=true;setTimeout(apply,60)}
+      if(e.target.closest&&e.target.closest('.grade')){chosen=false;setTimeout(apply,60)}
+    },true);
+    apply(); setInterval(apply,1200);
+  }
+  setInterval(function(){
+    document.querySelectorAll('iframe').forEach(function(f){
+      try{wire(f.contentDocument)}catch(e){}
+    });
+  },900);
 })();
 </script>
 <script id="kx-password-fix">
